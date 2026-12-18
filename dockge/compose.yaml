@@ -1,0 +1,14 @@
+services:
+  dockge:
+    image: louislam/dockge:1
+    container_name: dockge
+    restart: unless-stopped
+    environment:
+      # stacks live in /opt/stacks itself (repo checkout), so point Dockge at /
+      - DOCKGE_STACKS_DIR=/opt/stacks
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/stacks:/opt/stacks
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:5001:5001"   # UI only via Cloudflare Tunnel

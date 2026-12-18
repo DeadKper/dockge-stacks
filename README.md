@@ -9,9 +9,14 @@ Shared conventions:
 
 ## Stacks
 
+### dockge
+The panel itself. UI on 127.0.0.1:5001, exposed only via Cloudflare Tunnel
+(`dockge.deadkper.com` → `http://localhost:5001`, protect with an Access policy).
+Manages the stacks in `/opt/stacks` directly — this repo IS its stacks dir.
+
 ### vaultwarden
 Password vault. HTTP via Cloudflare Tunnel, port 8220 not exposed publicly.
-ADMIN_TOKEN: generate with `docker exec -it vaultwarden /vaultwarden hash` (argon2), set in `.env`.
+ADMIN_TOKEN: generate with `docker exec -it vaultwarden /vaultwarden hash` (argon2), set in `.env` (copy `.env.example` at repo root and fill it in).
 
 ### lstu
 URL shortener (itinsight/Lstu image maintained by lucatac? — official: `ypicle/lstu` not certain; uses `lstu/lstu`). listens on 3001, reverse-proxied via Cloudflare Tunnel.
