@@ -1,6 +1,8 @@
 services:
   watchtower:
-    image: containrrr/watchtower:latest
+    # containrrr/watchtower is abandoned (Docker API 1.25 client, daemon now
+    # requires >=1.40); this is the maintained drop-in fork
+    image: ghcr.io/nicholas-fedor/watchtower:latest
     container_name: watchtower
     restart: unless-stopped
     volumes:
