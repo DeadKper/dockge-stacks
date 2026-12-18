@@ -41,10 +41,9 @@ if [ ! -d /opt/stacks/.git ]; then
     || echo "WARN: clone failed - do it manually"
 fi
 
-# --- firewall: SSH + WireGuard only; HTTP rides Cloudflare Tunnel (outbound) ---
+# --- firewall: SSH only; HTTP rides Cloudflare Tunnel, VPN is Tailscale (no inbound port) ---
 ufw default deny incoming
 ufw allow 22/tcp
-ufw allow 51820/udp
 ufw --force enable
 
 # --- restic nightly backup (configure creds after first boot, see README) ---
@@ -60,12 +59,6 @@ chmod 700 /opt/backups/restic-backup.sh
 cat > /etc/cron.d/restic-backup <<'EOF'
 0 3 * * * root /opt/backups/restic-backup.sh >> /var/log/restic-backup.log 2>&1
 EOF
-
-# --- kernel modules for containerized wg-quick/iptables (wg-easy) ---
-# wg-easy's container runs iptables-legacy NAT; iptable_nat must exist on the
-# host so the mounted /lib/modules provide it inside the container.
-modprobe iptable_nat 2>/dev/null || true
-echo iptable_nat > /etc/modules-load.d/iptable_nat.conf
 
 # --- bootstrap: secrets, lstu.conf, data dirs (idempotent, never overwrites) ---
 # compose.sh also brings every stack up; lstu needs a build on first run (no

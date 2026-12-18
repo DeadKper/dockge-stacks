@@ -1,0 +1,24 @@
+# Tailscale on the host net — replaces wg-easy as the VPN layer.
+# One-time setup: create an auth key at https://login.tailscale.com/admin/settings/keys
+# (reusable, ephemeral off), then either put it in /opt/stacks/.env as TS_AUTHKEY
+# or run `docker compose exec tailscale tailscale up --authkey=...` once.
+# Advertised as exit node + accepts the tailnet's routes (MagicDNS handles names).
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}          # empty after first login; container persists state
+      - TS_HOSTNAME=homelab
+      - TS_EXTRA_ARGS=--advertise-exit-node --accept-routes
+      - TS_STATE_DIR=/var/lib/tailscale
+    volumes:
+      - /srv/tailscale/state:/var/lib/tailscale
+      # expose host services (jellyfin :8096 etc.) — same netns, no NAT layer
+    network_mode: host

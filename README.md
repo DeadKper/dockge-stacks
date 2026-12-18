@@ -28,14 +28,16 @@ behind the AIO reverse proxy with Cloudflare Tunnel pointing at `https://localho
 AIO requires you set NEXTCLOUD_DATADIR=/srv/nextcloud/data in its setup UI.
 Simpler alternative if AIO fights the tunnel: plain `nextcloud/apache` + mariadb stack (say the word).
 
-### wg-easy
-WireGuard with web UI (simpler than raw linuxserver/wireguard for your "VPN to access
-Jellyfin/Plex from anywhere" use case). Port 51820/udp must be opened on the UpCloud
-firewall. Web UI on 51821 via SSH tunnel or Cloudflare (protect with admin password).
+### tailscale
+VPN + MagicDNS; no inbound ports at all (outbound-only to Tailscale coordination).
+One-time: create an auth key (login.tailscale.com/admin/settings/keys), put it in
+.env as TS_AUTHKEY, `docker compose up -d`. Friends: install Tailscale, accept the
+tailnet invite. Jellyfin reachable at http://homelab:8096 via MagicDNS.
+Advertised as exit node for hostile networks.
 
 ### jellyfin  (replaces "plex or something similar")
 Media server for streaming your movies/photos over the VPN. Internal only; access via
-WireGuard at http://10.x.x.x:8096 . Add storage volumes when you know where media lives
+Tailscale at http://homelab:8096 . Add storage volumes when you know where media lives
 (an UpCloud Volume mounted at /srv/media is the lazy path).
 
 ## Backups (restic, host-level, not a stack)

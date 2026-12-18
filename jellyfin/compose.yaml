@@ -7,5 +7,5 @@ services:
       - /srv/jellyfin/config:/config
       - /srv/jellyfin/cache:/cache
       - /srv/media:/media:ro     # mount your media volume/dir here
-    # no ports: access only over WireGuard (http://<wg-ip>:8096)
+    # no ports: access only over Tailscale (http://homelab:8096 via MagicDNS)
     network_mode: host

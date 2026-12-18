@@ -22,24 +22,7 @@ set_kv() { # key value — only writes if key missing or empty
   sed -i "s|^${k}=.*|${k}=${v}|" "$ENV"
 }
 
-# WG_HOST: default to this host's public IPv4
-WG_HOST_DEFAULT=$(curl -s4 https://ifconfig.me || true)
-[ -n "${WG_HOST_DEFAULT:-}" ] && set_kv WG_HOST "$WG_HOST_DEFAULT"
-
-# random secrets for keys left empty: WG_PASSWORD_HASH and ADMIN_TOKEN need
-# argon2 hashes (generated below); cookie secrets get plain random strings.
-gen_argon2() {
-  local pw; pw=$(openssl rand -base64 24)
-  printf 'password (store in your vault): %s\n' "$pw" >&2
-  docker run --rm ghcr.io/wg-easy/wg-easy:latest wgpw "$pw" | sed 's/\$/\\$$/g'
-}
-if ! grep -qE '^WG_PASSWORD_HASH=..*' "$ENV"; then
-  WG_PW=$(openssl rand -base64 24)
-  HASH=$(docker run --rm ghcr.io/wg-easy/wg-easy:latest wgpw "$WG_PW" | awk -F= '{print $NF}')
-  HASH=${HASH//\$/\$\$}
-  set_kv WG_PASSWORD_HASH "$HASH"
-  echo "wg-easy admin password: $WG_PW   (copy NOW, shown once)"
-fi
+# random secrets for keys left empty: ADMIN_TOKEN needs an argon2 hash.
 if ! grep -qE '^ADMIN_TOKEN=..*' "$ENV"; then
   VW_PW=$(openssl rand -base64 24)
   HASH=$(docker run --rm vaultwarden/server:latest /vaultwarden hash "$VW_PW" 2>/dev/null | awk -F'[: ]+' '/ADMIN_TOKEN/{print $NF}')
@@ -49,7 +32,7 @@ if ! grep -qE '^ADMIN_TOKEN=..*' "$ENV"; then
 fi
 
 # --- env symlinks: stacks that read .env from their own dir ---
-for d in wg-easy vaultwarden; do
+for d in vaultwarden; do
   [ -e "$STACKS/$d/.env" ] || ln -s "$ENV" "$STACKS/$d/.env"
 done
 
