@@ -1,0 +1,64 @@
+#cloud-config
+# UpCloud: Server → Advanced → Initialization scripts (paste this at deploy).
+# Runs once on first boot. Assumes Debian 12/13 image, SSH keys added via panel.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - git
+  - restic
+  - rclone
+  - sqlite3
+  - ufw
+  - unattended-upgrades
+
+write_files:
+  - path: /etc/apt/apt.conf.d/50unattended-upgrades
+    content: |
+      Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}-security";
+      };
+      Unattended-Upgrade::Remove-Unused-Kernel-Packages true;
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin prohibit-password
+  # Restic nightly backup of all app data
+  - path: /opt/backups/restic-backup.sh
+    permissions: '0700'
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      export RESTIC_REPOSITORY="rclone:upcloud-obs:deadkper-backups"  # configure after `rclone config`
+      export RESTIC_PASSWORD_FILE="/opt/backups/.restic-pass"
+      source /opt/backups/.restic-env 2>/dev/null || true   # rclone creds if needed
+      restic backup /srv
+      restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+  - path: /etc/cron.d/restic-backup
+    content: |
+      0 3 * * * root /opt/backups/restic-backup.sh >> /var/log/restic-backup.log 2>&1
+
+runcmd:
+  # Docker (official convenience script) — starts on boot
+  - curl -fsSL https://get.docker.com | sh
+  # Stacks from your private repo (deploy key must be on the server already,
+  # or make the repo readable for the clone and flip private after)
+  - git clone git@github.com:DeadKper/deadkper-homelab-stacks.git /opt/stacks
+  # Firewall: SSH + WireGuard only; everything else is Tunnel/VPN-internal
+  - ufw default deny incoming
+  - ufw allow 22/tcp
+  - ufw allow 51820/udp
+  - ufw --force enable
+  # Backups dir
+  - mkdir -p /opt/backups /srv
+  # Start every stack that has a compose file and no .env pending
+  - |
+    for d in /opt/stacks/*/; do
+      if [ -f "$d/compose.yaml" ] && [ ! -f "$d/.env" ]; then
+        touch "$d/.env"
+      fi
+      docker compose --project-directory "$d" up -d || true
+    done
