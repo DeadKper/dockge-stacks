@@ -32,9 +32,9 @@ systemctl enable --now docker
 
 # --- clone stacks ---
 mkdir -p /opt/stacks /opt/backups /srv
-# NOTE: needs a deploy key already installed for the private repo.
+# Public repo: no deploy key needed.
 # If clone fails, the rest of the script still completed; clone manually.
-git clone git@github.com:DeadKper/deadkper-homelab-stacks.git /opt/stacks || echo "WARN: clone failed - do it manually"
+git clone https://github.com/DeadKper/deadkper-homelab-stacks.git /opt/stacks || echo "WARN: clone failed - do it manually"
 
 # --- firewall: SSH + WireGuard only; HTTP rides Cloudflare Tunnel (outbound) ---
 ufw default deny incoming
