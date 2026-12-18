@@ -41,16 +41,10 @@ if [ ! -d /opt/stacks/.git ]; then
     || echo "WARN: clone failed - do it manually"
 fi
 
-# --- firewall: SSH + WireGuard + game servers; HTTP rides Cloudflare Tunnel ---
+# --- firewall: SSH + WireGuard only; HTTP rides Cloudflare Tunnel (outbound) ---
 ufw default deny incoming
 ufw allow 22/tcp
 ufw allow 51820/udp
-# game servers (direct ports — no proxy/tunnel in the path, latency matters):
-# minecraft tcp 25565, factorio udp 34197, satisfactory udp 7777+15000/15777 tcp 7777,
-# CS/srcds udp 27015
-for port in 25565/tcp 34197/udp 7777/udp 7777/tcp 15000/udp 15777/udp 27015/udp; do
-  ufw allow "$port"
-done
 ufw --force enable
 
 # --- restic nightly backup (configure creds after first boot, see README) ---
