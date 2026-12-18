@@ -14,7 +14,9 @@ services:
     devices:
       - /dev/net/tun:/dev/net/tun
     environment:
-      - TS_AUTHKEY=${TS_AUTHKEY}          # empty after first login; container persists state
+      # TS_AUTHKEY only needed for FIRST login; after that state persists in
+      # /srv/tailscale/state and the var can stay blank (set via ${TS_AUTHKEY:-})
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
       - TS_HOSTNAME=homelab
       - TS_EXTRA_ARGS=--advertise-exit-node --accept-routes
       - TS_STATE_DIR=/var/lib/tailscale
