@@ -5,7 +5,7 @@
 services:
   nextcloud-aio-mastercontainer:
     image: nextcloud/all-in-one:latest
-    container_name: nextcloud-aio
+    container_name: nextcloud-aio-mastercontainer
     restart: unless-stopped
     volumes:
       - /srv/nextcloud/aio:/mnt/docker-aio-config
