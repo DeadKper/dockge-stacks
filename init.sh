@@ -1,11 +1,13 @@
 #!/bin/bash
 # UpCloud initialization script (bash). Paste into Server → Advanced → Initialization.
+# Idempotent: safe to re-run on an already-initialized server.
 # Assumes Ubuntu latest image, SSH keys added via panel.
 set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
 
 # --- packages ---
-apt-get update && apt-get -y upgrade
-export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get -y upgrade
 apt-get install -y git restic rclone sqlite3 ufw unattended-upgrades curl jq
 
 # --- unattended security upgrades ---
@@ -24,17 +26,20 @@ cat > /etc/ssh/sshd_config.d/99-hardening.conf <<'EOF'
 PasswordAuthentication no
 PermitRootLogin prohibit-password
 EOF
-systemctl restart ssh
+systemctl restart ssh || systemctl restart sshd
 
 # --- docker (rootful; updates flow via Docker apt repo through unattended-upgrades) ---
-curl -fsSL https://get.docker.com | sh
+if ! command -v docker >/dev/null; then
+  curl -fsSL https://get.docker.com | sh
+fi
 systemctl enable --now docker
 
-# --- clone stacks ---
+# --- clone stacks (skip if present) ---
 mkdir -p /opt/stacks /opt/backups /srv
-# Public repo: no deploy key needed.
-# If clone fails, the rest of the script still completed; clone manually.
-git clone https://github.com/DeadKper/dockge-stacks.git /opt/stacks || echo "WARN: clone failed - do it manually"
+if [ ! -d /opt/stacks/.git ]; then
+  git clone https://github.com/DeadKper/dockge-stacks.git /opt/stacks \
+    || echo "WARN: clone failed - do it manually"
+fi
 
 # --- firewall: SSH + WireGuard only; HTTP rides Cloudflare Tunnel (outbound) ---
 ufw default deny incoming
@@ -56,7 +61,8 @@ cat > /etc/cron.d/restic-backup <<'EOF'
 0 3 * * * root /opt/backups/restic-backup.sh >> /var/log/restic-backup.log 2>&1
 EOF
 
-# --- try to start stacks (compose files without .env get an empty one) ---
+# --- start stacks: only if compose.yaml exists; .env created empty if missing ---
+# Lstu needs a build on first run (no upstream image) - that happens via `up -d`.
 for d in /opt/stacks/*/; do
   [ -f "$d/compose.yaml" ] || continue
   [ -f "$d/.env" ] || touch "$d/.env"

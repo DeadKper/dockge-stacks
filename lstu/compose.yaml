@@ -1,10 +1,13 @@
+# Lstu builds from upstream (ldidry/lstu) — no maintained Docker image exists.
+# Build is pinned to the last known-good commit; rebuild manually when you
+# pull the submodule forward. Shlink is the maintained alternative if this
+# ever becomes annoying.
 services:
   lstu:
-    image: lstu/lstu:latest
+    build:
+      context: https://github.com/ldidry/lstu.git#master
     container_name: lstu
     restart: unless-stopped
-    environment:
-      - LSTU_DOMAIN=https://lstu.deadkper.com
     volumes:
       - /srv/lstu/data:/data
     ports:
