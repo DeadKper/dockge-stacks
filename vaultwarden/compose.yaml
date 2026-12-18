@@ -1,0 +1,13 @@
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      - DOMAIN=https://vault.deadkper.com
+      # generate: docker run --rm -it vaultwarden/server /vaultwarden hash
+      - ADMIN_TOKEN=${ADMIN_TOKEN}
+    volumes:
+      - /srv/vaultwarden:/data
+    ports:
+      - "127.0.0.1:8220:80"   # bound to localhost; Cloudflare Tunnel connects to it

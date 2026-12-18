@@ -1,0 +1,15 @@
+# Nextcloud All-in-One. First boot: open the AIO setup wizard once via the
+# Cloudflare Tunnel, set NEXTCLOUD_DATADIR=/srv/nextcloud/data there.
+# NOTE: AIO wants to manage its own TLS; simplest behind Cloudflare Tunnel is to
+# skip AIO and use plain nextcloud:apache + mariadb if the wizard fights you.
+services:
+  nextcloud-aio-mastercontainer:
+    image: nextcloud/all-in-one:latest
+    container_name: nextcloud-aio
+    restart: unless-stopped
+    volumes:
+      - /srv/nextcloud/aio:/mnt/docker-aio-config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /srv/nextcloud/data:/srv/nextcloud-data
+    ports:
+      - "127.0.0.1:8443:443"

@@ -1,0 +1,11 @@
+services:
+  lstu:
+    image: lstu/lstu:latest
+    container_name: lstu
+    restart: unless-stopped
+    environment:
+      - LSTU_DOMAIN=https://lstu.deadkper.com
+    volumes:
+      - /srv/lstu/data:/data
+    ports:
+      - "127.0.0.1:3001:8080"

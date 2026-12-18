@@ -1,0 +1,13 @@
+services:
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=0 0 4 * * *
+      # don't auto-restart the password vault
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_DISABLE_CONTAINERS=vaultwarden

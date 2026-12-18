@@ -1,0 +1,44 @@
+# Homelab stacks (UpCloud San Jose, Debian 12/13 + Docker + Dockge)
+
+Copy each folder into `/opt/stacks/`. Deploy from Dockge UI or `docker compose up -d` per stack.
+
+Shared conventions:
+- All state lives under `/srv/<app>` on the host (easy Restic backup target).
+- Nothing is exposed except via Cloudflare Tunnel (HTTP) or the ports listed below.
+- `TZ=America/Mexico_City` — adjust if needed.
+
+## Stacks
+
+### vaultwarden
+Password vault. HTTP via Cloudflare Tunnel, port 8220 not exposed publicly.
+ADMIN_TOKEN: generate with `docker exec -it vaultwarden /vaultwarden hash` (argon2), set in `.env`.
+
+### lstu
+URL shortener (itinsight/Lstu image maintained by lucatac? — official: `ypicle/lstu` not certain; uses `lstu/lstu`). listens on 3001, reverse-proxied via Cloudflare Tunnel.
+
+### nextcloud
+All-in-one (`nextcloud/all-in-one`) — official supported image, includes DB/redis/collabora.
+Needs ports 80/443 free locally for its internal Apache; in this layout we run it
+behind the AIO reverse proxy with Cloudflare Tunnel pointing at `https://localhost:8443`.
+AIO requires you set NEXTCLOUD_DATADIR=/srv/nextcloud/data in its setup UI.
+Simpler alternative if AIO fights the tunnel: plain `nextcloud/apache` + mariadb stack (say the word).
+
+### wg-easy
+WireGuard with web UI (simpler than raw linuxserver/wireguard for your "VPN to access
+Jellyfin/Plex from anywhere" use case). Port 51820/udp must be opened on the UpCloud
+firewall. Web UI on 51821 via SSH tunnel or Cloudflare (protect with admin password).
+
+### jellyfin  (replaces "plex or something similar")
+Media server for streaming your movies/photos over the VPN. Internal only; access via
+WireGuard at http://10.x.x.x:8096 . Add storage volumes when you know where media lives
+(an UpCloud Volume mounted at /srv/media is the lazy path).
+
+## Backups (restic, host-level, not a stack)
+
+Install: `apt install restic` + `rclone`. Nightly:
+  restic -r rclone:b2:deadkper-backups backup /srv --exclude=*.lock
+Keep a second copy on an UpCloud Object Storage bucket. Vaultwarden DB: use
+`sqlite3 .backup` (see vaultwarden stack's backup hook) — never cp a live DB.
+
+## Updates
+Watchtower stack included, monitor-only for vaultwarden, auto for the rest.
