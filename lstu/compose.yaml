@@ -10,5 +10,6 @@ services:
     restart: unless-stopped
     volumes:
       - /srv/lstu/data:/data
+      - ./lstu.conf:/home/lstu/lstu.conf:ro
     ports:
       - "127.0.0.1:3001:8080"
