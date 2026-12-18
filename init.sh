@@ -61,12 +61,13 @@ cat > /etc/cron.d/restic-backup <<'EOF'
 0 3 * * * root /opt/backups/restic-backup.sh >> /var/log/restic-backup.log 2>&1
 EOF
 
-# --- start stacks: only if compose.yaml exists; .env created empty if missing ---
-# Lstu needs a build on first run (no upstream image) - that happens via `up -d`.
-for d in /opt/stacks/*/; do
-  [ -f "$d/compose.yaml" ] || continue
-  [ -f "$d/.env" ] || touch "$d/.env"
-  docker compose --project-directory "$d" up -d || true
-done
+# --- bootstrap: secrets, lstu.conf, data dirs (idempotent, never overwrites) ---
+# compose.sh also brings every stack up; lstu needs a build on first run (no
+# upstream image), which happens via its `up -d`.
+if [ -f /opt/stacks/compose.sh ]; then
+  bash /opt/stacks/compose.sh || echo "WARN: compose.sh failed - run it manually"
+else
+  echo "WARN: compose.sh not found - bootstrap skipped"
+fi
 
 echo "init done"
