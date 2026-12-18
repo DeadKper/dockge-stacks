@@ -14,6 +14,9 @@ services:
       # set admin password hash on first boot: WG_PASSWORD_HASH (argon2)
     volumes:
       - /srv/wg-easy:/etc/wireguard
+      # container runs wg-quick + iptables itself; needs host kernel modules
+      # (SYS_MODULE alone is not enough without the mount)
+      - /lib/modules:/lib/modules:ro
     ports:
       - "51820:51820/udp"      # VPN — the only UDP port exposed
       - "127.0.0.1:51821:51821" # admin UI, local only

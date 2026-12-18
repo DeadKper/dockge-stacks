@@ -61,6 +61,12 @@ cat > /etc/cron.d/restic-backup <<'EOF'
 0 3 * * * root /opt/backups/restic-backup.sh >> /var/log/restic-backup.log 2>&1
 EOF
 
+# --- kernel modules for containerized wg-quick/iptables (wg-easy) ---
+# wg-easy's container runs iptables-legacy NAT; iptable_nat must exist on the
+# host so the mounted /lib/modules provide it inside the container.
+modprobe iptable_nat 2>/dev/null || true
+echo iptable_nat > /etc/modules-load.d/iptable_nat.conf
+
 # --- bootstrap: secrets, lstu.conf, data dirs (idempotent, never overwrites) ---
 # compose.sh also brings every stack up; lstu needs a build on first run (no
 # upstream image), which happens via its `up -d`.
