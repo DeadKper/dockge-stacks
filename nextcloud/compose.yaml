@@ -8,8 +8,10 @@ services:
     container_name: nextcloud-aio-mastercontainer
     restart: unless-stopped
     volumes:
-      - /srv/nextcloud/aio:/mnt/docker-aio-config
+      # AIO requires this exact volume name (its built-in backup checks it)
+      - nextcloud_aio_mastercontainer:/mnt/docker-aio-config
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /srv/nextcloud/data:/srv/nextcloud-data
-    ports:
-      - "127.0.0.1:8443:443"
+volumes:
+  nextcloud_aio_mastercontainer:
+    name: nextcloud_aio_mastercontainer
