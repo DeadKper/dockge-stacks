@@ -2,6 +2,11 @@
 # One-shot bootstrap for /opt/stacks: env symlinks, data dirs, generated secrets,
 # then bring every stack up. Safe to re-run: never overwrites existing files or
 # secrets, never touches .env values that are already set.
+#
+# Usage:
+#   ./compose.sh                    # up every stack
+#   ./compose.sh <stack>            # up only one stack (e.g. ./compose.sh exitnodes)
+#   ./compose.sh <stack> --recreate # down + up --force-recreate for that stack
 set -euo pipefail
 
 STACKS=/opt/stacks
@@ -31,9 +36,11 @@ if ! grep -qE '^ADMIN_TOKEN=..*' "$ENV"; then
   echo "vaultwarden admin password: $VW_PW   (copy NOW, shown once)"
 fi
 
-# --- env symlinks: stacks that read .env from their own dir ---
-for d in vaultwarden; do
-  [ -e "$STACKS/$d/.env" ] || ln -s "$ENV" "$STACKS/$d/.env"
+# --- env symlinks: every stack gets the central .env visible from its own dir ---
+for d in "$STACKS"/*/; do
+  name=$(basename "$d")
+  [ "$name" = ".git" ] && continue
+  [ -e "$d/.env" ] || ln -s "$ENV" "$d/.env"
 done
 
 # --- lstu: real config from example (cookie secrets filled), writable data dir + db ---
@@ -53,11 +60,34 @@ chmod 666 /srv/lstu/data/lstu.db
 for d in jellyfin watchtower nextcloud; do mkdir -p "/srv/$d"; done
 chmod 1777 /srv/media 2>/dev/null || { mkdir -p /srv/media && chmod 1777 /srv/media; }
 
-# --- up every stack ---
-for d in "$STACKS"/*/; do
-  [ -f "$d/compose.yaml" ] || continue
-  echo "=== $d"
-  (cd "$d" && docker compose up -d --remove-orphans) || echo "WARN: $d failed"
-done
+# --- up stacks (all, or the named one) ---
+TARGET="${1:-}"
+RECREATE=""
+if [ -n "$TARGET" ] && [ "$TARGET" = "--recreate" ]; then
+  echo "usage: ./compose.sh [stack] [--recreate]" >&2; exit 1
+fi
+if [ -n "$2" ] && [ "$2" = "--recreate" ]; then RECREATE=1; fi
+
+up_stack() { # dir
+  echo "=== $1"
+  if [ -n "$RECREATE" ]; then
+    if docker compose --project-directory "$1" ps -q 2>/dev/null | grep -q .; then
+      docker compose --project-directory "$1" down
+    fi
+    (cd "$1" && docker compose up -d --force-recreate --remove-orphans) || echo "WARN: $1 failed"
+  else
+    (cd "$1" && docker compose up -d --remove-orphans) || echo "WARN: $1 failed"
+  fi
+}
+
+if [ -n "$TARGET" ]; then
+  [ -f "$STACKS/$TARGET/compose.yaml" ] || { echo "no such stack: $TARGET" >&2; exit 1; }
+  up_stack "$STACKS/$TARGET"
+else
+  for d in "$STACKS"/*/; do
+    [ -f "$d/compose.yaml" ] || continue
+    up_stack "$d"
+  done
+fi
 
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
