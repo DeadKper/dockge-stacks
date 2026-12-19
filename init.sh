@@ -46,6 +46,32 @@ ufw default deny incoming
 ufw allow 22/tcp
 ufw --force enable
 
+# --- ICMP: don't rate-limit echo replies (1/sec default broke latency testing) ---
+cat > /etc/sysctl.d/99-icmp.conf <<'EOF'
+net.ipv4.icmp_ratelimit = 0
+EOF
+
+# --- netplan: multi-NIC UpCloud images add a second default route via a private
+# NIC; keep only eth0's, and pin the metadata service to its private link. ---
+cat > /etc/netplan/60-eth3-no-default-route.yaml <<'EOF'
+network:
+  version: 2
+  ethernets:
+    eth3:
+      match:
+        macaddress: "REPLACE_WITH_ETH3_MAC"
+      dhcp4-overrides:
+        use-routes: false
+      routes:
+        - to: 169.254.169.254/32
+          via: 10.0.0.1
+EOF
+if [ -d /etc/netplan ] && ls /sys/class/net/ | grep -q '^eth3$'; then
+  MAC=$(cat /sys/class/net/eth3/address)
+  sed -i "s/REPLACE_WITH_ETH3_MAC/$MAC/" /etc/netplan/60-eth3-no-default-route.yaml
+  netplan apply
+fi
+
 # --- restic nightly backup (configure creds after first boot, see README) ---
 cat > /opt/backups/restic-backup.sh <<'EOF'
 #!/bin/bash
