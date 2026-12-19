@@ -35,6 +35,27 @@ One-time: create an auth key (login.tailscale.com/admin/settings/keys), put it i
 tailnet invite. Jellyfin reachable at http://homelab:8096 via MagicDNS.
 Advertised as exit node for hostile networks.
 
+## exitnodes (five ProtonVPN exits: exit-mx1, exit-mx2, exit-ca1, exit-ca2, exit-ca3)
+
+Reads stock Proton `.conf` files from the server's `/opt/wireguard/` (kept out of
+this repo - they contain the Proton private key). Each gluetun mounts that dir
+read-only and loads one conf; each tailscale sidecar shares the gluetun netns
+and advertises an exit node. One reusable auth key (`TS_EXIT_AUTHKEY` in
+/opt/stacks/.env) authorizes all five. Approve each in the Tailscale admin
+(Machines -> route settings) before they appear in the phone's exit picker.
+
+Original single-node `exitnode` stack (TS-CA-TO-88 via env vars) is superseded
+by this stack; keep both running while validating, then `docker compose down`
+the old one and retire `PROTON_WG_*` from `.env`.
+
+Deploy on server:
+
+```bash
+mkdir -p /srv/tailscale/{exit-mx1,exit-mx2,exit-ca1,exit-ca2,exit-ca3}
+cd /opt/stacks && git pull
+cd exitnodes && docker compose up -d
+```
+
 ### jellyfin  (replaces "plex or something similar")
 Media server for streaming your movies/photos over the VPN. Internal only; access via
 Tailscale at http://homelab:8096 . Add storage volumes when you know where media lives

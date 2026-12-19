@@ -1,0 +1,110 @@
+# Five ProtonVPN exit nodes (2x Mexico, 3x Canada), each gluetun reading a
+# stock Proton .conf from /opt/wireguard, each fronted by a tailscale sidecar
+# advertising itself as an exit node. Phone picks exit-mx1..exit-ca3.
+# Conf files live on the server at /opt/wireguard (NOT in this repo - keys).
+x-ts-common: &ts-common
+  image: tailscale/tailscale:latest
+  restart: unless-stopped
+  cap_add: [NET_ADMIN, NET_RAW]
+  devices: [/dev/net/tun]
+  environment: &ts-env-common
+    TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
+    TS_EXTRA_ARGS: --advertise-exit-node
+    TS_STATE_DIR: /var/lib/tailscale
+    TS_USERSPACE: "false"
+
+services:
+  gluetun-mx1:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-MX-MC-21.conf
+      FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
+    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+  ts-mx1:
+    <<: *ts-common
+    network_mode: "service:gluetun-mx1"
+    environment:
+      <<: *ts-env-common
+      TS_HOSTNAME: exit-mx1
+    volumes: [/srv/tailscale/exit-mx1:/var/lib/tailscale]
+
+  gluetun-mx2:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-MX-MC-78.conf
+      FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
+    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+  ts-mx2:
+    <<: *ts-common
+    network_mode: "service:gluetun-mx2"
+    environment:
+      <<: *ts-env-common
+      TS_HOSTNAME: exit-mx2
+    volumes: [/srv/tailscale/exit-mx2:/var/lib/tailscale]
+
+  gluetun-ca1:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-CA-MO-88.conf
+      FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
+    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+  ts-ca1:
+    <<: *ts-common
+    network_mode: "service:gluetun-ca1"
+    environment:
+      <<: *ts-env-common
+      TS_HOSTNAME: exit-ca1
+    volumes: [/srv/tailscale/exit-ca1:/var/lib/tailscale]
+
+  gluetun-ca2:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-CA-TO-852.conf
+      FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
+    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+  ts-ca2:
+    <<: *ts-common
+    network_mode: "service:gluetun-ca2"
+    environment:
+      <<: *ts-env-common
+      TS_HOSTNAME: exit-ca2
+    volumes: [/srv/tailscale/exit-ca2:/var/lib/tailscale]
+
+  gluetun-ca3:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-CA-VA-1072.conf
+      FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
+    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+  ts-ca3:
+    <<: *ts-common
+    network_mode: "service:gluetun-ca3"
+    environment:
+      <<: *ts-env-common
+      TS_HOSTNAME: exit-ca3
+    volumes: [/srv/tailscale/exit-ca3:/var/lib/tailscale]
