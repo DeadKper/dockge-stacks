@@ -72,6 +72,25 @@ def gluetun(conf: Path) -> dict:
     }
 
 
+ROUTE_FIX_SH = """#!/bin/sh
+# Routing fix learned live 2026-12-19: tailscaled re-adds a bad rule
+# (99: to 100.64.0.0/10 lookup 199) whose only route is 'via docker gw dev
+# eth0' — reply packets die on the host. Table 52 holds the real
+# 'dev tailscale0' peer routes; enforce it at priority 50, delete 199 each
+# pass, keep the fwmark underlay rule. Patrol runs in bg so it survives
+# tailscaled restarts inside the same container.
+( while true; do
+    ip rule show | grep -q 'to 100.64.0.0/10 lookup 52' || \
+      ip rule add to 100.64.0.0/10 lookup 52 priority 50
+    ip rule del to 100.64.0.0/10 lookup 199 priority 99 2>/dev/null || true
+    ip rule show | grep -q 'fwmark 0x80000.*lookup main' || \
+      ip rule add fwmark 0x80000/0xff0000 lookup main priority 99
+    sleep 10
+  done ) &
+exec containerboot
+"""
+
+
 def ts(name: str, first_gluetun: str) -> dict:
     d = {
         "image": "tailscale/tailscale:latest",
@@ -89,40 +108,17 @@ def ts(name: str, first_gluetun: str) -> dict:
             "TS_USERSPACE": "false",
             "PORT": "41641",
         },
-        "volumes": [f"/srv/tailscale/{name}:/var/lib/tailscale"],
+        "volumes": [f"/srv/tailscale/{name}:/var/lib/tailscale",
+                    f"{STACK_DIR}/route-fix.sh:/route-fix.sh:ro"],
+        "entrypoint": ["/bin/sh", "/route-fix.sh"],
     }
     return d
-
-
-def route_fix(first_gluetun: str) -> dict:
-    script = """# Enforce the winning routing setup (learned live 2026-12-19):
-# 1. tailnet traffic -> tailscaled's per-peer table 52 at priority 50,
-#    ABOVE tailscaled's own rule 99 -> table 199, whose only route is
-#    'via docker gw dev eth0' (poison: reply packets die on the host).
-#    Table 52 has the real 'dev tailscale0' peer routes.
-# 2. tailscaled keeps re-adding its bad 199 rule on restart, so delete
-#    it each pass. Also keep the fwmark rule for tailscaled underlay.
-while true; do
-  ip rule show | grep -q 'to 100.64.0.0/10 lookup 52' || ip rule add to 100.64.0.0/10 lookup 52 priority 50
-  ip rule del to 100.64.0.0/10 lookup 199 priority 99 2>/dev/null || true
-  ip rule show | grep -q 'fwmark 0x80000.*lookup main' || ip rule add fwmark 0x80000/0xff0000 lookup main priority 99
-  sleep 10
-done"""
-    return {
-        "image": "alpine:3.21",
-        "cap_add": ["NET_ADMIN"],
-        "network_mode": f"service:{first_gluetun}",
-        "restart": "unless-stopped",
-        "depends_on": [first_gluetun],
-        "command": ["sh", "-c", script],
-    }
 
 
 def build(confs: list[tuple[str, str, Path]]) -> dict:
     services: dict = {}
     for cc, idx, conf in confs:
         g = f"gluetun-{cc}{idx}"
-        services[f"route-fix-{cc}{idx}"] = route_fix(g)
         services[g] = gluetun(conf)
         services[f"ts-{cc}{idx}"] = ts(f"exit-{cc}{idx}", g)
     return {
