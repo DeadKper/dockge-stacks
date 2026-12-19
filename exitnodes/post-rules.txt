@@ -1,0 +1,7 @@
+# Gluetun post-rules: applied after its firewall comes up.
+# Let tailscaled's own marked packets (fwmark 0x80000) leave via eth0 -
+# tailscaled's control/DERP/direct-peer traffic must bypass the VPN tunnel.
+iptables-legacy --table filter --append OUTPUT --match mark --mark 0x80000/0xff0000 --out-interface eth0 --jump ACCEPT
+# Exit-node forwarding: accept tailnet traffic into the VPN tunnel and back.
+iptables-legacy --table filter --append FORWARD --in-interface tailscale0 --out-interface tun0 --jump ACCEPT
+iptables-legacy --table filter --append FORWARD --in-interface tun0 --out-interface tailscale0 --match state --state RELATED,ESTABLISHED --jump ACCEPT

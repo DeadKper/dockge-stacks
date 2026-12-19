@@ -1,20 +1,52 @@
-# Five ProtonVPN exit nodes (2x Mexico, 3x Canada). Each gluetun binds ONE
-# stock Proton .conf from /opt/wireguard as its wg0.conf (destination must be
-# exactly wg0.conf; source is whatever Proton named it). Each is fronted by a
-# tailscale sidecar sharing gluetun's netns and advertising an exit node:
-# phone picks exit-mx1..exit-ca3. Conf files stay on the server only.
+# Five ProtonVPN exit nodes (2x Mexico, 3x Canada), gluetun + tailscale sidecar.
+# Based on https://blakecovarrubias.com/blog/tailscale-exit-node-behind-gluetun/
+# (final config), adapted for our wg0.conf mounts and 5 parallel pairs.
+#
+# Key points vs naive setups:
+# - ts-route-fix sidecar: keeps ip rule 99 (tailnet -> tailscale routing table)
+#   alive; gluetun's catch-all rule 101 would otherwise drag reply packets into
+#   the VPN tunnel. Newer tailscaled uses table 199, the loop adds both variants.
+# - PORT + FIREWALL_INPUT_PORTS 41641: lets peers' direct UDP reach tailscaled
+#   through gluetun's INPUT policy (otherwise everything rides DERP, slowly).
+# - post-rules.txt: lets tailscaled's own marked packets leave via eth0.
+# - src_valid_mark + tcp_mtu_probing: required sysctls for the exit-node path.
 services:
+  ts-route-fix:
+    image: alpine:3.21
+    cap_add: [NET_ADMIN]
+    network_mode: "service:gluetun-mx1"
+    restart: unless-stopped
+    depends_on: [gluetun-mx1]
+    command:
+      - sh
+      - -c
+      - |
+        # add each rule if missing; tailscaled recreates its table on restart
+        while true; do
+          ip rule show | grep -q 'to 100.64.0.0/10 lookup 52' || ip rule add to 100.64.0.0/10 lookup 52 priority 99
+          ip rule show | grep -q 'to 100.64.0.0/10 lookup 199' || ip rule add to 100.64.0.0/10 lookup 199 priority 99
+          ip rule show | grep -q 'fwmark 0x80000' || ip rule add fwmark 0x80000/0xff0000 lookup main priority 99
+          sleep 15
+        done
+
   gluetun-mx1:
     image: qmcgaw/gluetun:latest
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
+    configs:
+      - source: post-rules
+        target: /iptables/post-rules.txt
     environment:
       VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
+      FIREWALL_INPUT_PORTS: 41641
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
     volumes:
       - /opt/wireguard/TS-MX-MC-21.conf:/gluetun/wireguard/wg0.conf:ro
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: "1"
+      net.ipv4.tcp_mtu_probing: "1"
   ts-mx1:
     image: tailscale/tailscale:latest
     restart: unless-stopped
@@ -29,6 +61,7 @@ services:
       TS_EXTRA_ARGS: --advertise-exit-node
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
+      PORT: "41641"
     volumes: [/srv/tailscale/exit-mx1:/var/lib/tailscale]
 
   gluetun-mx2:
@@ -36,12 +69,19 @@ services:
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
+    configs:
+      - source: post-rules
+        target: /iptables/post-rules.txt
     environment:
       VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
+      FIREWALL_INPUT_PORTS: 41641
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
     volumes:
       - /opt/wireguard/TS-MX-MC-78.conf:/gluetun/wireguard/wg0.conf:ro
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: "1"
+      net.ipv4.tcp_mtu_probing: "1"
   ts-mx2:
     image: tailscale/tailscale:latest
     restart: unless-stopped
@@ -56,6 +96,7 @@ services:
       TS_EXTRA_ARGS: --advertise-exit-node
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
+      PORT: "41641"
     volumes: [/srv/tailscale/exit-mx2:/var/lib/tailscale]
 
   gluetun-ca1:
@@ -63,12 +104,19 @@ services:
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
+    configs:
+      - source: post-rules
+        target: /iptables/post-rules.txt
     environment:
       VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
+      FIREWALL_INPUT_PORTS: 41641
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
     volumes:
       - /opt/wireguard/TS-CA-MO-88.conf:/gluetun/wireguard/wg0.conf:ro
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: "1"
+      net.ipv4.tcp_mtu_probing: "1"
   ts-ca1:
     image: tailscale/tailscale:latest
     restart: unless-stopped
@@ -83,6 +131,7 @@ services:
       TS_EXTRA_ARGS: --advertise-exit-node
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
+      PORT: "41641"
     volumes: [/srv/tailscale/exit-ca1:/var/lib/tailscale]
 
   gluetun-ca2:
@@ -90,12 +139,19 @@ services:
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
+    configs:
+      - source: post-rules
+        target: /iptables/post-rules.txt
     environment:
       VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
+      FIREWALL_INPUT_PORTS: 41641
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
     volumes:
       - /opt/wireguard/TS-CA-TO-852.conf:/gluetun/wireguard/wg0.conf:ro
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: "1"
+      net.ipv4.tcp_mtu_probing: "1"
   ts-ca2:
     image: tailscale/tailscale:latest
     restart: unless-stopped
@@ -110,6 +166,7 @@ services:
       TS_EXTRA_ARGS: --advertise-exit-node
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
+      PORT: "41641"
     volumes: [/srv/tailscale/exit-ca2:/var/lib/tailscale]
 
   gluetun-ca3:
@@ -117,12 +174,19 @@ services:
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
+    configs:
+      - source: post-rules
+        target: /iptables/post-rules.txt
     environment:
       VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
+      FIREWALL_INPUT_PORTS: 41641
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
     volumes:
       - /opt/wireguard/TS-CA-VA-1072.conf:/gluetun/wireguard/wg0.conf:ro
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: "1"
+      net.ipv4.tcp_mtu_probing: "1"
   ts-ca3:
     image: tailscale/tailscale:latest
     restart: unless-stopped
@@ -137,4 +201,9 @@ services:
       TS_EXTRA_ARGS: --advertise-exit-node
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
+      PORT: "41641"
     volumes: [/srv/tailscale/exit-ca3:/var/lib/tailscale]
+
+configs:
+  post-rules:
+    file: post-rules.txt
