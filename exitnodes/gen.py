@@ -9,9 +9,11 @@ import re
 import sys
 from pathlib import Path
 
-WIREGUARD_DIR = Path("/opt/wireguard")
+import os as _os
+WIREGUARD_DIR = Path(_os.environ.get("WG_DIR", "/opt/wireguard"))
 STACK_DIR = Path(__file__).resolve().parent
-ENV_FILE = Path("/opt/stacks/.env")
+import os
+ENV_FILE = Path(os.environ.get("ENV_FILE", "/opt/stacks/.env"))
 CONF_RE = re.compile(r"^TS-(?P<cc>[A-Za-z]{2})-(?P<idx>.+)\.conf$")
 
 
@@ -118,15 +120,11 @@ done"""
 
 def build(confs: list[tuple[str, str, Path]]) -> dict:
     services: dict = {}
-    first_gluetun = ""
     for cc, idx, conf in confs:
         g = f"gluetun-{cc}{idx}"
-        t = f"ts-{cc}{idx}"
-        if not first_gluetun:
-            first_gluetun = g
-            services["ts-route-fix"] = route_fix(g)
+        services[f"route-fix-{cc}{idx}"] = route_fix(g)
         services[g] = gluetun(conf)
-        services[t] = ts(f"exit-{cc}{idx}", g)
+        services[f"ts-{cc}{idx}"] = ts(f"exit-{cc}{idx}", g)
     return {
         "services": services,
         "configs": {"post-rules": {"file": "post-rules.txt"}},
