@@ -17,7 +17,6 @@ services:
     environment:
       - VPN_SERVICE_PROVIDER=protonvpn
       - VPN_TYPE=wireguard
-      - VPN_ENDPOINT_PORT=51820
       - WIREGUARD_PRIVATE_KEY=${PROTON_WG_PRIVATE_KEY}
       - WIREGUARD_ADDRESSES=${PROTON_WG_ADDRESS}
       # Canada free servers are non-P2P but fine for general exit use
