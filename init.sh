@@ -50,6 +50,7 @@ ufw --force enable
 cat > /etc/sysctl.d/99-icmp.conf <<'EOF'
 net.ipv4.icmp_ratelimit = 0
 EOF
+sysctl --system
 
 # --- netplan: multi-NIC UpCloud images add a second default route via a private
 # NIC; keep only eth0's, and pin the metadata service to its private link. ---
@@ -67,9 +68,10 @@ network:
           via: 10.0.0.1
 EOF
 if [ -d /etc/netplan ] && ls /sys/class/net/ | grep -q '^eth3$'; then
-  MAC=$(cat /sys/class/net/eth3/address)
-  sed -i "s/REPLACE_WITH_ETH3_MAC/$MAC/" /etc/netplan/60-eth3-no-default-route.yaml
-  netplan apply
+MAC=$(cat /sys/class/net/eth3/address)
+sed -i "s/REPLACE_WITH_ETH3_MAC/$MAC/" /etc/netplan/60-eth3-no-default-route.yaml
+netplan apply
+sysctl net.ipv4.icmp_ratelimit=0
 fi
 
 # --- restic nightly backup (configure creds after first boot, see README) ---
