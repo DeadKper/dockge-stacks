@@ -61,12 +61,18 @@ for d in jellyfin watchtower nextcloud; do mkdir -p "/srv/$d"; done
 chmod 1777 /srv/media 2>/dev/null || { mkdir -p /srv/media && chmod 1777 /srv/media; }
 
 # --- up stacks (all, or the named one) ---
-TARGET="${1:-}"
+TARGET=""
 RECREATE=""
-if [ -n "$TARGET" ] && [ "$TARGET" = "--recreate" ]; then
-  echo "usage: ./compose.sh [stack] [--recreate]" >&2; exit 1
+for arg in "$@"; do
+  case "$arg" in
+    --recreate) RECREATE=1 ;;
+    -*) echo "usage: ./compose.sh [stack] [--recreate]" >&2; exit 1 ;;
+    *) TARGET=$arg ;;
+  esac
+done
+if [ -n "$RECREATE" ] && [ -z "$TARGET" ]; then
+  echo "--recreate needs a stack name" >&2; exit 1
 fi
-if [ -n "$2" ] && [ "$2" = "--recreate" ]; then RECREATE=1; fi
 
 up_stack() { # dir
   echo "=== $1"
