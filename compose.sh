@@ -70,6 +70,11 @@ if [ -n "$2" ] && [ "$2" = "--recreate" ]; then RECREATE=1; fi
 
 up_stack() { # dir
   echo "=== $1"
+  # generated stacks: rebuild their compose.yaml before composing (fails hard on
+  # missing env/wireguard confs - that's the point)
+  if [ -f "$1/gen.py" ]; then
+    python3 "$1/gen.py" || { echo "gen.py failed for $1 - aborting" >&2; exit 1; }
+  fi
   if [ -n "$RECREATE" ]; then
     if docker compose --project-directory "$1" ps -q 2>/dev/null | grep -q .; then
       docker compose --project-directory "$1" down
