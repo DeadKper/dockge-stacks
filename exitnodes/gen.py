@@ -14,7 +14,7 @@ WIREGUARD_DIR = Path(_os.environ.get("WG_DIR", "/opt/wireguard"))
 STACK_DIR = Path(__file__).resolve().parent
 import os
 ENV_FILE = Path(os.environ.get("ENV_FILE", "/opt/stacks/.env"))
-CONF_RE = re.compile(r"^TS-(?P<cc>[A-Za-z]{2})-(?P<idx>.+)\.conf$")
+CONF_RE = re.compile(r"^TS-(?P<cc>[A-Za-z]{2})-(?P<idx>\d+)\.conf$")
 
 
 def fail(msg: str) -> None:
@@ -39,13 +39,16 @@ def collect_confs() -> list[tuple[str, str, Path]]:
     if not WIREGUARD_DIR.is_dir():
         fail(f"{WIREGUARD_DIR} does not exist - mount/restore the Proton confs first")
     pairs = []
+    counters: dict[str, int] = {}
     for conf in sorted(WIREGUARD_DIR.glob("TS-*.conf")):
         m = CONF_RE.match(conf.name)
         if m is None:
-            fail(f"{conf.name} does not match TS-CC-XX-NNN.conf")
+            fail(f"{conf.name} does not match TS-CC-NN.conf (e.g. TS-MX-1.conf)")
             raise AssertionError("unreachable")
         assert m is not None
-        pairs.append((m["cc"].lower(), m["idx"], conf))
+        cc = m["cc"].lower()
+        counters[cc] = counters.get(cc, 0) + 1
+        pairs.append((cc, str(counters[cc]), conf))
     if not pairs:
         fail(f"no TS-*.conf files in {WIREGUARD_DIR}")
     return pairs
