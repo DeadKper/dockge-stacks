@@ -1,18 +1,8 @@
-# Five ProtonVPN exit nodes (2x Mexico, 3x Canada), each gluetun reading a
-# stock Proton .conf from /opt/wireguard, each fronted by a tailscale sidecar
-# advertising itself as an exit node. Phone picks exit-mx1..exit-ca3.
-# Conf files live on the server at /opt/wireguard (NOT in this repo - keys).
-x-ts-common: &ts-common
-  image: tailscale/tailscale:latest
-  restart: unless-stopped
-  cap_add: [NET_ADMIN, NET_RAW]
-  devices: [/dev/net/tun]
-  environment: &ts-env-common
-    TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
-    TS_EXTRA_ARGS: --advertise-exit-node
-    TS_STATE_DIR: /var/lib/tailscale
-    TS_USERSPACE: "false"
-
+# Five ProtonVPN exit nodes (2x Mexico, 3x Canada). Each gluetun binds ONE
+# stock Proton .conf from /opt/wireguard as its wg0.conf (destination must be
+# exactly wg0.conf; source is whatever Proton named it). Each is fronted by a
+# tailscale sidecar sharing gluetun's netns and advertising an exit node:
+# phone picks exit-mx1..exit-ca3. Conf files stay on the server only.
 services:
   gluetun-mx1:
     image: qmcgaw/gluetun:latest
@@ -20,17 +10,25 @@ services:
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
     environment:
-      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
-      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-MX-MC-21.conf
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
-    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+    volumes:
+      - /opt/wireguard/TS-MX-MC-21.conf:/gluetun/wireguard/wg0.conf:ro
   ts-mx1:
-    <<: *ts-common
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
     network_mode: "service:gluetun-mx1"
+    depends_on: [gluetun-mx1]
+    cap_add: [NET_ADMIN, NET_RAW]
+    devices: [/dev/net/tun]
+    env_file: [/opt/stacks/.env]
     environment:
-      <<: *ts-env-common
+      TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
       TS_HOSTNAME: exit-mx1
+      TS_EXTRA_ARGS: --advertise-exit-node
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
     volumes: [/srv/tailscale/exit-mx1:/var/lib/tailscale]
 
   gluetun-mx2:
@@ -39,17 +37,25 @@ services:
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
     environment:
-      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
-      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-MX-MC-78.conf
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
-    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+    volumes:
+      - /opt/wireguard/TS-MX-MC-78.conf:/gluetun/wireguard/wg0.conf:ro
   ts-mx2:
-    <<: *ts-common
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
     network_mode: "service:gluetun-mx2"
+    depends_on: [gluetun-mx2]
+    cap_add: [NET_ADMIN, NET_RAW]
+    devices: [/dev/net/tun]
+    env_file: [/opt/stacks/.env]
     environment:
-      <<: *ts-env-common
+      TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
       TS_HOSTNAME: exit-mx2
+      TS_EXTRA_ARGS: --advertise-exit-node
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
     volumes: [/srv/tailscale/exit-mx2:/var/lib/tailscale]
 
   gluetun-ca1:
@@ -58,17 +64,25 @@ services:
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
     environment:
-      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
-      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-CA-MO-88.conf
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
-    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+    volumes:
+      - /opt/wireguard/TS-CA-MO-88.conf:/gluetun/wireguard/wg0.conf:ro
   ts-ca1:
-    <<: *ts-common
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
     network_mode: "service:gluetun-ca1"
+    depends_on: [gluetun-ca1]
+    cap_add: [NET_ADMIN, NET_RAW]
+    devices: [/dev/net/tun]
+    env_file: [/opt/stacks/.env]
     environment:
-      <<: *ts-env-common
+      TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
       TS_HOSTNAME: exit-ca1
+      TS_EXTRA_ARGS: --advertise-exit-node
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
     volumes: [/srv/tailscale/exit-ca1:/var/lib/tailscale]
 
   gluetun-ca2:
@@ -77,17 +91,25 @@ services:
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
     environment:
-      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
-      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-CA-TO-852.conf
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
-    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+    volumes:
+      - /opt/wireguard/TS-CA-TO-852.conf:/gluetun/wireguard/wg0.conf:ro
   ts-ca2:
-    <<: *ts-common
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
     network_mode: "service:gluetun-ca2"
+    depends_on: [gluetun-ca2]
+    cap_add: [NET_ADMIN, NET_RAW]
+    devices: [/dev/net/tun]
+    env_file: [/opt/stacks/.env]
     environment:
-      <<: *ts-env-common
+      TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
       TS_HOSTNAME: exit-ca2
+      TS_EXTRA_ARGS: --advertise-exit-node
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
     volumes: [/srv/tailscale/exit-ca2:/var/lib/tailscale]
 
   gluetun-ca3:
@@ -96,15 +118,23 @@ services:
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun]
     environment:
-      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: wireguard
-      WIREGUARD_CONFIG_FILE: /gluetun/wireguard/TS-CA-VA-1072.conf
       FIREWALL_OUTBOUND_SUBNETS: 100.64.0.0/10
-    volumes: [/opt/wireguard:/gluetun/wireguard:ro]
+    volumes:
+      - /opt/wireguard/TS-CA-VA-1072.conf:/gluetun/wireguard/wg0.conf:ro
   ts-ca3:
-    <<: *ts-common
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
     network_mode: "service:gluetun-ca3"
+    depends_on: [gluetun-ca3]
+    cap_add: [NET_ADMIN, NET_RAW]
+    devices: [/dev/net/tun]
+    env_file: [/opt/stacks/.env]
     environment:
-      <<: *ts-env-common
+      TS_AUTHKEY: ${TS_EXIT_AUTHKEY:-}
       TS_HOSTNAME: exit-ca3
+      TS_EXTRA_ARGS: --advertise-exit-node
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
     volumes: [/srv/tailscale/exit-ca3:/var/lib/tailscale]
