@@ -14,7 +14,7 @@ WIREGUARD_DIR = Path(_os.environ.get("WG_DIR", "/opt/wireguard"))
 STACK_DIR = Path(__file__).resolve().parent
 import os
 ENV_FILE = Path(os.environ.get("ENV_FILE", "/opt/stacks/.env"))
-CONF_RE = re.compile(r"^TS-(?P<cc>[A-Za-z]{2})-(?P<idx>\d+)\.conf$")
+CONF_RE = re.compile(r"^TS-(?P<cc>[A-Za-z]{2})(?:-.+)?-(?P<idx>\d+)\.conf$")
 
 
 def fail(msg: str) -> None:
@@ -43,7 +43,7 @@ def collect_confs() -> list[tuple[str, str, Path]]:
     for conf in sorted(WIREGUARD_DIR.glob("TS-*.conf")):
         m = CONF_RE.match(conf.name)
         if m is None:
-            fail(f"{conf.name} does not match TS-CC-NN.conf (e.g. TS-MX-1.conf)")
+            fail(f"{conf.name} does not match TS-CC[-MIDDLE]-NN.conf (e.g. TS-MX-1.conf, TS-CA-VA-1072.conf)")
             raise AssertionError("unreachable")
         assert m is not None
         cc = m["cc"].lower()
