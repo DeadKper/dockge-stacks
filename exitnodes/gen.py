@@ -35,7 +35,7 @@ def load_env_keys() -> set[str]:
     }
 
 
-def collect_confs() -> list[tuple[str, Path]]:
+def collect_confs() -> list[tuple[str, Path, bool]]:
     if not WIREGUARD_DIR.is_dir():
         fail(f"{WIREGUARD_DIR} does not exist - mount/restore the Proton confs first")
     pairs = []
@@ -46,29 +46,42 @@ def collect_confs() -> list[tuple[str, Path]]:
             raise AssertionError("unreachable")
         assert m is not None
         cc = m["cc"].lower()
-        pairs.append((f"{cc}-{m['idx']}", conf))
+        pairs.append((f"{cc}-{m['idx']}", conf, conf_has_v6(conf)))
     if not pairs:
         fail(f"no TS-*.conf files in {WIREGUARD_DIR}")
     return pairs
 
 
-def gluetun(conf: Path) -> dict:
+def conf_has_v6(conf: Path) -> bool:
+    """True if the Proton wg conf hands out an IPv6 tunnel Address."""
+    for line in conf.read_text().splitlines():
+        k = line.split("=", 1)[0].strip().lower()
+        if k == "address" and ":" in line:
+            return True
+    return False
+
+
+def gluetun(conf: Path, v6: bool) -> dict:
+    env = {
+        "VPN_SERVICE_PROVIDER": "custom",
+        "VPN_TYPE": "wireguard",
+        "FIREWALL_INPUT_PORTS": "41641",
+        "FIREWALL_OUTBOUND_SUBNETS": "100.64.0.0/10",
+    }
+    if v6:
+        env["IPV6"] = "1"
     return {
         "image": "qmcgaw/gluetun:latest",
         "restart": "unless-stopped",
         "cap_add": ["NET_ADMIN"],
         "devices": ["/dev/net/tun"],
         "configs": [{"source": "post-rules", "target": "/iptables/post-rules.txt"}],
-        "environment": {
-            "VPN_SERVICE_PROVIDER": "custom",
-            "VPN_TYPE": "wireguard",
-            "FIREWALL_INPUT_PORTS": 41641,
-            "FIREWALL_OUTBOUND_SUBNETS": "100.64.0.0/10",
-        },
+        "environment": env,
         "volumes": [f"{conf}:/gluetun/wireguard/wg0.conf:ro"],
         "sysctls": {
             "net.ipv4.conf.all.src_valid_mark": "1",
             "net.ipv4.tcp_mtu_probing": "1",
+            "net.ipv6.conf.all.forwarding": "1",
         },
     }
 
@@ -116,11 +129,11 @@ def ts(name: str, first_gluetun: str) -> dict:
     return d
 
 
-def build(confs: list[tuple[str, Path]]) -> dict:
+def build(confs: list[tuple[str, Path, bool]]) -> dict:
     services: dict = {}
-    for cc, conf in confs:
+    for cc, conf, v6 in confs:
         g = f"gluetun-{cc}"
-        services[g] = gluetun(conf)
+        services[g] = gluetun(conf, v6)
         services[f"ts-{cc}"] = ts(f"exit-{cc}", g)
     return {
         "services": services,
@@ -134,6 +147,8 @@ def main() -> None:
         fail("TS_EXIT_AUTHKEY not set in /opt/stacks/.env")
     confs = collect_confs()
     confs.sort(key=lambda p: p[0])
+    v6_nodes = [n for n, _, v in confs if v]
+    print("v6-capable exit nodes:", ", ".join(v6_nodes) if v6_nodes else "none")
     doc = build(confs)
     import yaml
     if yaml is None:

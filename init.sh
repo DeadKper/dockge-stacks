@@ -34,6 +34,24 @@ if ! command -v docker >/dev/null; then
 fi
 systemctl enable --now docker
 
+# --- docker daemon: fixed-size default address pools incl. a ULA v6 pool, so
+# every compose project gets an ipv6-capable network by default ---
+DAEMON_JSON=/etc/docker/daemon.json
+if [ ! -f "$DAEMON_JSON" ]; then
+  cat > "$DAEMON_JSON" <<'EOF'
+{
+  "default-address-pools": [
+    {"base": "172.17.0.0/12", "size": 16},
+    {"base": "fd00:dead:beef::/48", "size": 64}
+  ],
+  "ipv6": true,
+  "fixed-cidr-v6": "fd00:dead:beef:ffff::/64",
+  "experimental": {"ip6tables": true}
+}
+EOF
+  systemctl restart docker
+fi
+
 # --- clone stacks (skip if present) ---
 mkdir -p /opt/stacks /opt/backups /srv
 if [ ! -d /opt/stacks/.git ]; then
@@ -44,11 +62,19 @@ fi
 # --- firewall: SSH only; HTTP rides Cloudflare Tunnel, VPN is Tailscale (no inbound port) ---
 ufw default deny incoming
 ufw allow 22/tcp
+ufw allow 41641/udp comment 'tailscale/exitnode wireguard'
 ufw --force enable
 
 # --- ICMP: don't rate-limit echo replies (1/sec default broke latency testing) ---
 cat > /etc/sysctl.d/99-icmp.conf <<'EOF'
 net.ipv4.icmp_ratelimit = 0
+EOF
+# --- forwarding: exit-node routing needs v4+v6 forwarding enabled host-wide ---
+cat > /etc/sysctl.d/99-forwarding.conf <<'EOF'
+net.ipv4.ip_forward = 1
+net.ipv6.conf.all.forwarding = 1
+net.ipv6.conf.all.disable_ipv6 = 0
+net.ipv6.conf.default.disable_ipv6 = 0
 EOF
 sysctl --system
 
