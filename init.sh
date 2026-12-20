@@ -46,7 +46,7 @@ if [ ! -f "$DAEMON_JSON" ]; then
   ],
   "ipv6": true,
   "fixed-cidr-v6": "fd00:dead:beef:ffff::/64",
-  "experimental": {"ip6tables": true}
+  "ip6tables": true
 }
 EOF
   systemctl restart docker
