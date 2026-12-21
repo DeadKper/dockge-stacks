@@ -61,6 +61,15 @@ def conf_has_v6(conf: Path) -> bool:
     return False
 
 
+def conf_address_line(conf: Path) -> str | None:
+    """Verbatim Address line (uncommented), for WIREGUARD_ADDRESSES env."""
+    for line in conf.read_text().splitlines():
+        line = line.strip()
+        if line.startswith("Address = "):
+            return line[len("Address = "):]
+    return None
+
+
 def conf_v6_endpoint(conf: Path) -> str | None:
     """Active (uncommented) bracketed IPv6 endpoint, if any. gluetun's custom
     provider chokes on bracketed endpoints in wg0.conf (#3316), so gen.py
@@ -90,6 +99,11 @@ def gluetun(conf: Path, v6: bool) -> dict:
         if ep:
             env["VPN_ENDPOINT_IP"] = ep
             env["VPN_ENDPOINT_PORT"] = "51820"
+        # gluetun's wg setup skips the conf's v6 Address (tun0 comes up v4-only,
+        # no v6 route in the netns); WIREGUARD_ADDRESSES forces both families
+        addr = conf_address_line(conf)
+        if addr:
+            env["WIREGUARD_ADDRESSES"] = addr
     return {
         "image": "qmcgaw/gluetun:latest",
         "restart": "unless-stopped",
