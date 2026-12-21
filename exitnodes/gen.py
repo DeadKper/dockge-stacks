@@ -61,6 +61,18 @@ def conf_has_v6(conf: Path) -> bool:
     return False
 
 
+def conf_v6_endpoint(conf: Path) -> str | None:
+    """Active (uncommented) bracketed IPv6 endpoint, if any. gluetun's custom
+    provider chokes on bracketed endpoints in wg0.conf (#3316), so gen.py
+    lifts it into VPN_ENDPOINT_IP/PORT env instead."""
+    for line in conf.read_text().splitlines():
+        line = line.strip()
+        if line.startswith("Endpoint = [") and line.endswith("]"):
+            host = line[len("Endpoint = ["):-len("]")]  # strips :port too
+            return host
+    return None
+
+
 def gluetun(conf: Path, v6: bool) -> dict:
     env = {
         "VPN_SERVICE_PROVIDER": "custom",
@@ -74,6 +86,10 @@ def gluetun(conf: Path, v6: bool) -> dict:
         # netns and apps fall back to v4 even though the tunnel is dual-stack
         env["DNS_UPSTREAM_IPV6"] = "on"
         env["DNS_PLAIN_IPV6_ADDRESSES"] = "2606:4700:4700::1111,2606:4700:4700::1001"
+        ep = conf_v6_endpoint(conf)
+        if ep:
+            env["VPN_ENDPOINT_IP"] = ep
+            env["VPN_ENDPOINT_PORT"] = "51820"
     return {
         "image": "qmcgaw/gluetun:latest",
         "restart": "unless-stopped",
