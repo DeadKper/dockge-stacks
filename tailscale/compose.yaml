@@ -20,7 +20,7 @@ services:
       - TS_HOSTNAME=homelab
       # no --advertise-exit-node: tailnet is device-to-device only, nothing routes
       # through the server; add flags back if a need appears (recovery: git show)
-      - TS_EXTRA_ARGS=
+      - TS_EXTRA_ARGS=--accept-dns=false --accept-routes
       - TS_STATE_DIR=/var/lib/tailscale
     volumes:
       - /srv/tailscale/state:/var/lib/tailscale
