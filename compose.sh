@@ -92,11 +92,12 @@ up_stack() { # dir
 }
 
 if [ -n "$TARGET" ]; then
-  [ -f "$STACKS/$TARGET/compose.yaml" ] || { echo "no such stack: $TARGET" >&2; exit 1; }
+  # stack dirs must have a compose source: gen.py (generated) or compose.yaml (static)
+  [ -f "$STACKS/$TARGET/gen.py" ] || [ -f "$STACKS/$TARGET/compose.yaml" ] || { echo "no such stack: $TARGET" >&2; exit 1; }
   up_stack "$STACKS/$TARGET"
 else
   for d in "$STACKS"/*/; do
-    [ -f "$d/compose.yaml" ] || continue
+    [ -f "$d/gen.py" ] || [ -f "$d/compose.yaml" ] || continue
     up_stack "$d"
   done
 fi
