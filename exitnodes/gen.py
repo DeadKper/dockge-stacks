@@ -67,8 +67,8 @@ def conf_v6_endpoint(conf: Path) -> str | None:
     lifts it into VPN_ENDPOINT_IP/PORT env instead."""
     for line in conf.read_text().splitlines():
         line = line.strip()
-        if line.startswith("Endpoint = [") and line.endswith("]"):
-            host = line[len("Endpoint = ["):-len("]")]  # strips :port too
+        if line.startswith("Endpoint = [") and "]:" in line:
+            host = line[len("Endpoint = ["):line.rindex("]")]  # strips :port
             return host
     return None
 
