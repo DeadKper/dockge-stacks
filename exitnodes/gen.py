@@ -116,6 +116,7 @@ def gluetun(conf: Path, v6: bool) -> dict:
             "net.ipv4.conf.all.src_valid_mark": "1",
             "net.ipv4.tcp_mtu_probing": "1",
             "net.ipv6.conf.all.forwarding": "1",
+            **({"net.ipv6.conf.all.disable_ipv6": "0"} if v6 else {}),
         },
     }
 
@@ -169,9 +170,21 @@ def build(confs: list[tuple[str, Path, bool]]) -> dict:
         g = f"gluetun-{cc}"
         services[g] = gluetun(conf, v6)
         services[f"ts-{cc}"] = ts(f"exit-{cc}", g)
+    # v6 egress requires a v6-capable stack network (gluetun wiki ipv6.md):
+    # without enable_ipv6 the netns can't hold v6 addrs at all and gluetun
+    # silently leaves the tunnel v4-only
+    net = {
+        "driver": "bridge",
+        "enable_ipv6": True,
+        "ipam": {"config": [
+            {"subnet": "172.31.200.0/24"},
+            {"subnet": "fd00:dead:beef:aa::/64"},
+        ]},
+    }
     return {
         "services": services,
         "configs": {"post-rules": {"file": "post-rules.txt"}},
+        "networks": {"default": net},
     }
 
 
