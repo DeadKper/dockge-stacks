@@ -70,6 +70,10 @@ def gluetun(conf: Path, v6: bool) -> dict:
     }
     if v6:
         env["IPV6"] = "1"
+        # resolver runs v4-only by default; AAAA lookups then fail inside the
+        # netns and apps fall back to v4 even though the tunnel is dual-stack
+        env["DNS_UPSTREAM_IPV6"] = "on"
+        env["DNS_PLAIN_IPV6_ADDRESSES"] = "2606:4700:4700::1111,2606:4700:4700::1001"
     return {
         "image": "qmcgaw/gluetun:latest",
         "restart": "unless-stopped",
