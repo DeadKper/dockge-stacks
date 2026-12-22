@@ -1,19 +1,19 @@
 services:
   stalwart:
-    image: stalwartlabs/stalwart:latest
+    image: stalwartlabs/stalwart:v1
     container_name: stalwart
     restart: unless-stopped
+    init: true
     ports:
       - "25:25"
       - "465:465"
       - "587:587"
       - "143:143"
       - "993:993"
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8080:8080"  # setup wizard + webmail; reach via SSH tunnel or tunnel after setup
     volumes:
-      - /srv/stalwart:/opt/stalwart
-    environment:
-      - STALWART_FALLBACK_ADMIN__COMPRESSED__PASSWORD=${STALWART_ADMIN_PASSWORD}
+      - /srv/stalwart/etc:/etc/stalwart
+      - /srv/stalwart/data:/var/lib/stalwart
     networks:
       - default
       - lldap_default
