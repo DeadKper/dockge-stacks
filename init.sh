@@ -63,6 +63,7 @@ fi
 ufw default deny incoming
 ufw allow 22/tcp
 ufw allow 41641/udp comment 'tailscale/exitnode wireguard'
+ufw allow 25,465,587,143,993/tcp comment 'stalwart mail'
 ufw --force enable
 
 # --- ICMP: don't rate-limit echo replies (1/sec default broke latency testing) ---
