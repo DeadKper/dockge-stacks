@@ -1,0 +1,16 @@
+services:
+  lldap:
+    image: lldap/lldap:latest
+    container_name: lldap
+    restart: unless-stopped
+    # No published ports: web UI and LDAP are reached by containers on this
+    # network (LDAP :3890, web UI :17170). Expose via Cloudflare Tunnel if you
+    # want the admin UI off-server.
+    volumes:
+      - /srv/lldap/data:/data
+    environment:
+      - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET}
+      - LLDAP_LDAP_USER_PASS=${LLDAP_ADMIN_PASSWORD}
+      - LLDAP_LDAP_BASE_DN=dc=deadkper,dc=com
+      # Web UI binds localhost-only inside the container network; fine.
+      - LLDAP_HTTP_URL=https://lldap.deadkper.com
