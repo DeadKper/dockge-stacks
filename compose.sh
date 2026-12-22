@@ -55,6 +55,10 @@ grep -q '^LLDAP_APPS_ADMIN_GROUP=' "$ENV" || echo 'LLDAP_APPS_ADMIN_GROUP=' >> "
 grep -q '^LLDAP_SERVICE_ACCOUNT_GROUPS=' "$ENV" || echo 'LLDAP_SERVICE_ACCOUNT_GROUPS=' >> "$ENV"
 set_kv LLDAP_APPS_ADMIN_GROUP "lldap_apps_admin"
 set_kv LLDAP_SERVICE_ACCOUNT_GROUPS "lldap_strict_readonly"
+set_kv LLDAP_BASE_DN "dc=deadkper,dc=com"
+set_kv JELLYFIN_LDAP_SEARCH_GROUP "lldap_apps"
+grep -q '^LLDAP_BASE_DN=' "$ENV" || echo 'LLDAP_BASE_DN=' >> "$ENV"
+grep -q '^JELLYFIN_LDAP_SEARCH_GROUP=' "$ENV" || echo 'JELLYFIN_LDAP_SEARCH_GROUP=' >> "$ENV"
 
 # --- env symlinks: every stack gets the central .env visible from its own dir ---
 for d in "$STACKS"/*/; do
@@ -110,16 +114,7 @@ up_stack() { # dir
 }
 
 if [ -n "$DOWN" ]; then
-  mkdir -p /srv/lstu/data
-chown 1000:1000 /srv/lstu/data 2>/dev/null || chmod 777 /srv/lstu/data
-touch /srv/lstu/data/lstu.db
-chmod 666 /srv/lstu/data/lstu.db
-
-# --- generic /srv prep for the rest ---
-for d in jellyfin watchtower nextcloud; do mkdir -p "/srv/$d"; done
-chmod 1777 /srv/media 2>/dev/null || { mkdir -p /srv/media && chmod 1777 /srv/media; }
-
-if [ -n "$TARGET" ]; then
+  if [ -n "$TARGET" ]; then
     docker compose --project-directory "$STACKS/$TARGET" down || true
   else
     for d in "$STACKS"/*/; do
@@ -137,6 +132,47 @@ fi
 if ! grep -qE '^ENV_SETUP=true$' "$ENV"; then
   echo "ENV_SETUP is not true — edit $ENV, set ENV_SETUP=true, re-run" >&2
   exit 1
+fi
+
+# load env values into the shell (set -u; templating below needs LLDAP_* etc.)
+set -a
+. "$ENV"
+set +a
+
+# --- /srv data prep (up-path only) ---
+mkdir -p /srv/lstu/data
+chown 1000:1000 /srv/lstu/data 2>/dev/null || chmod 777 /srv/lstu/data
+touch /srv/lstu/data/lstu.db
+chmod 666 /srv/lstu/data/lstu.db
+for d in jellyfin watchtower nextcloud; do mkdir -p "/srv/$d"; done
+chmod 1777 /srv/media 2>/dev/null || { mkdir -p /srv/media && chmod 1777 /srv/media; }
+
+# --- jellyfin: LDAP plugin + config so LDAP login works without WebUI setup ---
+JF=/srv/jellyfin/config
+mkdir -p "$JF/plugins/configurations"
+# plugin: install from upstream release if missing (WebUI catalog install is the
+# documented fallback when the download fails; XML still templated below)
+if ! ls "$JF/plugins/LDAP Authentication_"* >/dev/null 2>&1; then
+  if curl -fsSL -o /tmp/ldap-auth.zip \
+      https://github.com/jellyfin/jellyfin-plugin-ldapauth/releases/download/v24/ldap-authentication_24.0.0.0.zip; then
+    command -v unzip >/dev/null || apt-get install -y -qq unzip >/dev/null 2>&1 || sudo apt-get install -y -qq unzip >/dev/null 2>&1
+    mkdir -p "$JF/plugins/LDAP Authentication_24.0.0.0"
+    unzip -oq /tmp/ldap-auth.zip -d "$JF/plugins/LDAP Authentication_24.0.0.0"
+    rm -f /tmp/ldap-auth.zip
+  else
+    echo "WARN: LDAP plugin download failed - install via Jellyfin web UI (Catalog: LDAP-Auth)" >&2
+  fi
+fi
+# config: template once; NEVER overwrite - live file holds runtime state
+# (LinkedJellyfinUserId user mappings) that must survive re-runs
+if [ ! -f "$JF/plugins/configurations/LDAP-Auth.xml" ]; then
+  sed -e "s|@@BASE_DN@@|${LLDAP_BASE_DN}|" \
+      -e "s|@@BIND_PW@@|${LLDAP_ADMIN_PASSWORD}|" \
+      -e "s|@@ADMIN_GROUP@@|${LLDAP_APPS_ADMIN_GROUP}|" \
+      -e "s|@@SEARCH_GROUP@@|${JELLYFIN_LDAP_SEARCH_GROUP}|" \
+      "$STACKS/jellyfin/LDAP-Auth.xml.example" > "$JF/plugins/configurations/LDAP-Auth.xml"
+  chown 2000:2000 "$JF/plugins/configurations/LDAP-Auth.xml" 2>/dev/null || true
+  chmod 644 "$JF/plugins/configurations/LDAP-Auth.xml"
 fi
 
 if [ -n "$TARGET" ]; then
