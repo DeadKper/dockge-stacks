@@ -8,6 +8,8 @@ services:
     # want the admin UI off-server.
     ports:
       - "127.0.0.1:17170:17170"
+      # loopback LDAP for host-networked services (jellyfin reaches 127.0.0.1:3890)
+      - "127.0.0.1:3890:3890"
     volumes:
       - /srv/lldap/data:/data
     environment:
