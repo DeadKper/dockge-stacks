@@ -6,6 +6,8 @@ services:
     # No published ports: web UI and LDAP are reached by containers on this
     # network (LDAP :3890, web UI :17170). Expose via Cloudflare Tunnel if you
     # want the admin UI off-server.
+    ports:
+      - "127.0.0.1:17170:17170"
     volumes:
       - /srv/lldap/data:/data
     environment:
