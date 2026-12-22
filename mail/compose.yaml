@@ -12,7 +12,9 @@ services:
       - "993:993"
       - "127.0.0.1:8080:8080"  # setup wizard + webmail; reach via SSH tunnel or tunnel after setup
     volumes:
-      - /srv/stalwart/etc:/etc/stalwart
+      # v1.3.x image reads/writes config at /opt/stalwart/etc, NOT /etc/stalwart;
+      # wrong mount target made the wizard write into the container layer, wiped on every recreate
+      - /srv/stalwart/etc:/opt/stalwart/etc
       - /srv/stalwart/data:/var/lib/stalwart
     networks:
       - default
