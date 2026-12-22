@@ -7,6 +7,7 @@
 #   ./compose.sh                    # up every stack
 #   ./compose.sh <stack>            # up only one stack (e.g. ./compose.sh exitnodes)
 #   ./compose.sh <stack> --recreate # down + up --force-recreate for that stack
+#   ./compose.sh down [stack]       # down one stack, or all if none given
 set -euo pipefail
 
 STACKS=/opt/stacks
@@ -65,13 +66,18 @@ chmod 1777 /srv/media 2>/dev/null || { mkdir -p /srv/media && chmod 1777 /srv/me
 # --- up stacks (all, or the named one) ---
 TARGET=""
 RECREATE=""
+DOWN=""
 for arg in "$@"; do
   case "$arg" in
+    down) DOWN=1 ;;
     --recreate) RECREATE=1 ;;
-    -*) echo "usage: ./compose.sh [stack] [--recreate]" >&2; exit 1 ;;
+    -*) echo "usage: ./compose.sh [stack] [--recreate] | down [stack]" >&2; exit 1 ;;
     *) TARGET=$arg ;;
   esac
 done
+if [ -n "$RECREATE" ] && [ -n "$DOWN" ]; then
+  echo "--recreate and down are exclusive" >&2; exit 1
+fi
 if [ -n "$RECREATE" ] && [ -z "$TARGET" ]; then
   echo "--recreate needs a stack name" >&2; exit 1
 fi
@@ -92,6 +98,20 @@ up_stack() { # dir
     (cd "$1" && docker compose up -d --remove-orphans) || echo "WARN: $1 failed"
   fi
 }
+
+if [ -n "$DOWN" ]; then
+  if [ -n "$TARGET" ]; then
+    docker compose --project-directory "$STACKS/$TARGET" down || true
+  else
+    for d in "$STACKS"/*/; do
+      [ -f "$d/gen.py" ] || [ -f "$d/compose.yaml" ] || continue
+      echo "=== down $(basename "$d")"
+      docker compose --project-directory "$d" down || true
+    done
+  fi
+  docker ps --format 'table {{.Names}}\t{{.Status}}'
+  exit 0
+fi
 
 if [ -n "$TARGET" ]; then
   # stack dirs must have a compose source: gen.py (generated) or compose.yaml (static)
