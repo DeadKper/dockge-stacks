@@ -28,9 +28,11 @@ set_kv() { # key value — only writes if key missing or empty
 }
 
 # random secrets for keys left empty: ADMIN_TOKEN needs an argon2 hash.
+# ponytail: /vaultwarden hash panics without a tty in docker; local argon2 binary is equivalent (same params)
 if ! grep -qE '^ADMIN_TOKEN=..*' "$ENV"; then
+  apt-get install -y -qq argon2 >/dev/null 2>&1 || sudo apt-get install -y -qq argon2 >/dev/null 2>&1
   VW_PW=$(openssl rand -base64 24)
-  HASH=$(docker run --rm vaultwarden/server:latest /vaultwarden hash "$VW_PW" 2>/dev/null | awk -F'[: ]+' '/ADMIN_TOKEN/{print $NF}')
+  HASH=$(printf '%s' "$VW_PW" | argon2 "$(openssl rand -base64 16)" -e -id -k 65540 -t 3 -p 4)
   HASH=${HASH//\$/\$\$}
   set_kv ADMIN_TOKEN "$HASH"
   echo "vaultwarden admin password: $VW_PW   (copy NOW, shown once)"
