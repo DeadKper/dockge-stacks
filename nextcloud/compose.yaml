@@ -7,6 +7,16 @@ services:
     image: nextcloud/all-in-one:latest
     container_name: nextcloud-aio-mastercontainer
     restart: unless-stopped
+    environment:
+      # AIO publishes its wizard (internal HTTPS :8080) on this host port
+      - APACHE_PORT=8099
+      - APACHE_IP_BINDING=127.0.0.1
+    ports:
+      # AIO mastercontainer UI (setup wizard). Nextcloud itself is served by
+      # nextcloud-aio-apache on :11000 once started via this UI.
+      # AIO ignores compose ports for its own binding; APACHE_PORT env below
+      # is what actually publishes the wizard (HTTPS) on the host.
+      - "127.0.0.1:8099:8099"
     volumes:
       # AIO requires this exact volume name (its built-in backup checks it)
       - nextcloud_aio_mastercontainer:/mnt/docker-aio-config
