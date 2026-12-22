@@ -9,6 +9,20 @@ Shared conventions:
 
 ## Stacks
 
+### lldap
+Central auth. LDAP :3890 and web UI :17170 reachable only via containers on
+`lldap_default` network / Cloudflare Tunnel (`lldap.deadkper.com`). Bind DN:
+`uid=admin,ou=people,dc=deadkper,dc=com` (`.env`: LLDAP_ADMIN_PASSWORD).
+Note: `LLDAP_LDAP_USER_PASS` in .env is a retired name — nothing reads it.
+
+### mail (stalwart)
+Full mail server (SMTP 25/465/587, IMAP 143/993, UI 8080→127.0.0.1 only).
+Mail domain deadkper.com, UI/webmail on mail.deadkper.com via Tunnel.
+Directory: lldap (same host). STALWART_ADMIN_PASSWORD in .env for the
+first-start wizard; afterwards config lives in /srv/stalwart/etc/config.toml.
+DNS to publish after wizard: MX + SPF + DKIM + DMARC (wizard computes them).
+Requires ufw allows for 25/465/587/143/993 and rDNS set in netcup SCP.
+
 ### dockge
 The panel itself. UI on 127.0.0.1:5001, exposed only via Cloudflare Tunnel
 (`dockge.deadkper.com` → `http://localhost:5001`, protect with an Access policy).

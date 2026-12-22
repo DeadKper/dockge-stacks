@@ -1,0 +1,23 @@
+services:
+  stalwart:
+    image: stalwartlabs/stalwart:latest
+    container_name: stalwart
+    restart: unless-stopped
+    ports:
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "143:143"
+      - "993:993"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /srv/stalwart:/opt/stalwart
+    environment:
+      - STALWART_FALLBACK_ADMIN__COMPRESSED__PASSWORD=${STALWART_ADMIN_PASSWORD}
+    networks:
+      - default
+      - lldap_default
+
+networks:
+  lldap_default:
+    external: true
