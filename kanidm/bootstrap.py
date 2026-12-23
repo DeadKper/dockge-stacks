@@ -13,9 +13,6 @@ recreate(env)."""
 import subprocess
 import sys
 
-TOOLS = ["docker", "run", "--rm", "--network", "host",
-         "-e", "KANIDM_ACCEPT_INVALID_CERTS=true",  # self-signed TLS pair
-         "kanidm/tools:latest", "kanidm"]
 # 8443 is not published on the host; the loopback slot is 9091 (tunnel origin)
 URL = "https://localhost:9091"
 SERVER = ["docker", "exec", "kanidm", "/sbin/kanidmd", "recover-account"]
@@ -29,13 +26,28 @@ def _run(cmd, capture=True):
     return (r.stdout or "").strip()
 
 
-def _kcli(env, *args):
-    """Run a kanidm CLI command authenticated as the break-glass admin."""
+def _kcli_batch(env, commands):
+    """Run multiple kanidm CLI commands in ONE container: login writes its token
+    to container-local storage, so separate docker runs lose auth (docker run
+    --rm). commands: list of ["person", "create", ...] arg lists."""
     pw = env.get("KANIDM_ADMIN_PASSWORD", "")
     if not pw:
         raise RuntimeError("kanidm bootstrap: KANIDM_ADMIN_PASSWORD empty in .env")
-    return _run(TOOLS + ["--url", URL,
-                         "--name", "admin", "--password", pw] + list(args))
+    script = " && ".join(
+        "kanidm --url " + URL + " " + " ".join(args) for args in commands)
+    return _run(["docker", "run", "--rm", "--network", "host",
+                 "-e", "KANIDM_ACCEPT_INVALID_CERTS=true",
+                 "-e", "KANIDM_NAME=admin",
+                 "-e", "KANIDM_PASSWORD=" + pw,
+                 "kanidm/tools:latest",
+                 "sh", "-c",
+                 f"kanidm login --url {URL} --name admin --password '$KANIDM_PASSWORD'"
+                 f" >/dev/null && {script}"])
+
+
+def _kcli(env, *args):
+    """Single command variant of _kcli_batch."""
+    return _kcli_batch(env, [list(args)])
 
 
 def admin_exists(env, uid):
@@ -85,13 +97,16 @@ def ensure(env, compose_up=None, set_kv=None):
     _kcli(env, "group", "add-members", "jellyfin_access", uid)
     # credential set: `kanidm person credential <uid> set-password` is
     # interactive (stdin prompt) in 1.12; feed the password via stdin.
-    pwproc = subprocess.run(TOOLS + ["--url", URL,
-                                     "--name", "admin", "--password",
-                                     env["KANIDM_ADMIN_PASSWORD"],
-                                     "person", "credential", uid,
-                                     "set-password"],
-                            input=pw + "\n" + pw + "\n",
-                            capture_output=True, text=True)
+    pwproc = subprocess.run(["docker", "run", "--rm", "--network", "host",
+                            "-e", "KANIDM_ACCEPT_INVALID_CERTS=true",
+                            "-e", "KANIDM_NAME=admin",
+                            "-e", "KANIDM_PASSWORD=" + env["KANIDM_ADMIN_PASSWORD"],
+                            "kanidm/tools:latest", "sh", "-c",
+                            f"kanidm login --url {URL} --name admin "
+                            f"--password '$KANIDM_PASSWORD' >/dev/null && "
+                            f"kanidm person credential {uid} set-password"],
+                           input=pw + "\n" + pw + "\n",
+                           capture_output=True, text=True)
     if pwproc.returncode != 0:
         raise RuntimeError("kanidm bootstrap: set-password failed: "
                            f"{(pwproc.stderr or pwproc.stdout)[-300:]}")
