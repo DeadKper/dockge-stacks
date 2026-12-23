@@ -24,5 +24,6 @@ services:
       - KANIDM_TLS_CHAIN=/data/tls/chain.pem
       - KANIDM_LDAPBINDADDRESS=0.0.0.0:636
       - KANIDM_BINDADDRESS=0.0.0.0:8443
+      - KANIDM_DB_PATH=/data/kanidm.db
     # no secret mounts: admin bootstrap is `kanidmd recover-account admin`
     # / `... idm_admin` (prints a random password once) — not env-configurable.
