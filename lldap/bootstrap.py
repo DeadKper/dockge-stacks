@@ -124,10 +124,16 @@ def _sync_admin_password(env):
     pw = env.get("LLDAP_ADMIN_PASSWORD", "")
     if not pw:
         return
+    # auth needs the CURRENT DB password — the container env holds it
+    # (LLDAP_LDAP_USER_PASS), so pass it through instead of trusting .env
+    cur = stacks.run(["docker", "exec", "lldap", "printenv", "LLDAP_LDAP_USER_PASS"],
+                     capture_output=True, text=True).stdout.strip()
+    auth = cur or pw  # fresh DB: env value IS the password; drifted: env holds truth
     r = stacks.run(["docker", "exec",
+                    "-e", f"AP={auth}",
                     "lldap", "/app/lldap_set_password",
                     "--base-url", "http://localhost:17170",
-                    "--admin-password", pw,
+                    "--admin-password", auth,
                     "--username", "admin",
                     "--password", pw],
                    capture_output=True, text=True)
