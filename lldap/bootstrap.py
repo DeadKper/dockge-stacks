@@ -19,10 +19,11 @@ LDAP_PORT = ("127.0.0.1", 3890)
 WAIT_SECS = 60
 
 # upstream bootstrap.sh expects /bootstrap/{group,user}-configs/*.json
-GROUPS_TEMPLATE = HERE / "bootstrap" / "group-configs" / "groups.json.j2"
-USERS_TEMPLATE = HERE / "bootstrap" / "user-configs" / "users.json.j2"
-GROUPS_OUT = HERE / "bootstrap" / "group-configs" / "groups.json"
-USERS_OUT = HERE / "bootstrap" / "user-configs" / "users.json"
+# upstream bootstrap.sh: ONE JSON object per file in {group,user}-configs
+GROUPS_DIR = HERE / "bootstrap" / "group-configs"
+USERS_DIR = HERE / "bootstrap" / "user-configs"
+GROUP_TEMPLATE = GROUPS_DIR / "group.json.j2"
+USER_TEMPLATE = USERS_DIR / "user.json.j2"
 
 # LDAP client seam for tests: monkeypatch ldap_* module-level functions.
 
@@ -100,9 +101,14 @@ def _render_configs(env):
         "password": env.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
         "groups": [env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly")],
     })
-    stacks.render(GROUPS_TEMPLATE, GROUPS_OUT,
-                  {"groups": [{"name": g} for g in groups]})
-    stacks.render(USERS_TEMPLATE, USERS_OUT, {"users": users})
+    # clear generated jsons so stale entries (renamed groups/users) don't linger
+    for d in (GROUPS_DIR, USERS_DIR):
+        for f in d.glob("*.json"):
+            f.unlink()
+    for g in groups:
+        stacks.render(GROUP_TEMPLATE, GROUPS_DIR / f"group-{g}.json", {"g": {"name": g}})
+    for u in users:
+        stacks.render(USER_TEMPLATE, USERS_DIR / f"user-{u['id']}.json", {"u": u})
 
 
 def ensure(env, compose_up):
