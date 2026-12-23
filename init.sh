@@ -79,8 +79,11 @@ net.ipv6.conf.default.disable_ipv6 = 0
 EOF
 sysctl --system
 
-# --- netplan: multi-NIC UpCloud images add a second default route via a private
-# NIC; keep only eth0's, and pin the metadata service to its private link. ---
+# netplan: multi-NIC UpCloud images add a second default route via a private
+# NIC; keep only eth0's, and pin the metadata service to its private link.
+# Guard on eth3 existing: bare Debian (Anexia etc.) has single NIC and often
+# no netplan at all.
+if [ -d /etc/netplan ] && ls /sys/class/net/ | grep -q '^eth3$'; then
 cat > /etc/netplan/60-eth3-no-default-route.yaml <<'EOF'
 network:
   version: 2
@@ -94,7 +97,6 @@ network:
         - to: 169.254.169.254/32
           via: 10.0.0.1
 EOF
-if [ -d /etc/netplan ] && ls /sys/class/net/ | grep -q '^eth3$'; then
 MAC=$(cat /sys/class/net/eth3/address)
 sed -i "s/REPLACE_WITH_ETH3_MAC/$MAC/" /etc/netplan/60-eth3-no-default-route.yaml
 netplan apply
