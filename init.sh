@@ -8,7 +8,7 @@ export DEBIAN_FRONTEND=noninteractive
 # --- packages ---
 apt-get update
 apt-get -y upgrade
-apt-get install -y git restic rclone sqlite3 ufw unattended-upgrades curl jq python3-yaml
+apt-get install -y git restic rclone sqlite3 ufw unattended-upgrades curl jq python3-yaml python3-jinja2
 
 # --- unattended security upgrades ---
 cat > /etc/apt/apt.conf.d/50unattended-upgrades <<'EOF'
@@ -116,12 +116,13 @@ cat > /etc/cron.d/restic-backup <<'EOF'
 EOF
 
 # --- bootstrap: secrets, lstu.conf, data dirs (idempotent, never overwrites) ---
-# compose.sh also brings every stack up; lstu needs a build on first run (no
+# stacks up also brings every stack up; lstu needs a build on first run (no
 # upstream image), which happens via its `up -d`.
-if [ -f /opt/stacks/compose.sh ]; then
-  bash /opt/stacks/compose.sh || echo "WARN: compose.sh failed - run it manually"
+ln -sf /opt/stacks/stacks.py /usr/local/bin/stacks
+if [ -f /opt/stacks/stacks.py ]; then
+  stacks up || echo "WARN: stacks up failed - run it manually"
 else
-  echo "WARN: compose.sh not found - bootstrap skipped"
+  echo "WARN: stacks.py not found - bootstrap skipped"
 fi
 
 echo "init done"

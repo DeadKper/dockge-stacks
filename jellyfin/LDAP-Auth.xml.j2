@@ -6,12 +6,12 @@
   <UseSsl>false</UseSsl>
   <UseStartTls>false</UseStartTls>
   <SkipSslVerify>false</SkipSslVerify>
-  <LdapBindUser>uid=admin,ou=people,@@BASE_DN@@</LdapBindUser>
-  <LdapBindPassword>@@BIND_PW@@</LdapBindPassword>
-  <LdapBaseDn>@@BASE_DN@@</LdapBaseDn>
-  <LdapSearchFilter>(memberOf=cn=@@SEARCH_GROUP@@,ou=groups,@@BASE_DN@@)</LdapSearchFilter>
+  <LdapBindUser>uid=admin,ou=people,{{ base_dn }}</LdapBindUser>
+  <LdapBindPassword>{{ bind_pw }}</LdapBindPassword>
+  <LdapBaseDn>{{ base_dn }}</LdapBaseDn>
+  <LdapSearchFilter>(memberOf=cn={{ search_group }},ou=groups,{{ base_dn }})</LdapSearchFilter>
   <LdapAdminBaseDn />
-  <LdapAdminFilter>(memberOf=cn=@@ADMIN_GROUP@@,ou=groups,@@BASE_DN@@)</LdapAdminFilter>
+  <LdapAdminFilter>(memberOf=cn={{ admin_group }},ou=groups,{{ base_dn }})</LdapAdminFilter>
   <EnableLdapAdminFilterMemberUid>false</EnableLdapAdminFilterMemberUid>
   <LdapSearchAttributes>uid, cn, mail, displayName</LdapSearchAttributes>
   <LdapClientCertPath />

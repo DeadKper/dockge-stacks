@@ -1,6 +1,16 @@
 # Homelab stacks (UpCloud San Jose, Debian 12/13 + Docker + Dockge)
 
-Copy each folder into `/opt/stacks/`. Deploy from Dockge UI or `docker compose up -d` per stack.
+## Usage
+Copy each folder into `/opt/stacks/`. Run `init.sh` on a fresh server (installs
+packages, symlinks `stacks` into /usr/local/bin, generates secrets, brings every
+stack up). Day to day, from anywhere:
+
+    stacks up [stack...] [--recreate]   # bring all or named stacks up
+    stacks down [stack...]              # bring all or named stacks down, print status
+    stacks --status                     # container status table
+
+`up` requires `ENV_SETUP=true` in .env (one-time gate); generated secrets print
+once. Equivalent manual invocation: `python3 /opt/stacks/stacks.py ...`.
 
 Shared conventions:
 - All state lives under `/srv/<app>` on the host (easy Restic backup target).

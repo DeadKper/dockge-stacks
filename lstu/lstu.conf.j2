@@ -10,7 +10,7 @@
     contact => 'admin@deadkper.com',   # replace with a real contact address
 
     # random strings used to encrypt cookies — filled by compose.sh at bootstrap
-    secret => ['@@SECRET1@@', '@@SECRET2@@'],
+    secret => ['{{ secret1 }}', '{{ secret2 }}'],
 
     # admin UI passphrase, sha256 hex of your password:
     #   echo -n 'your password' | sha256sum

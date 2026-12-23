@@ -26,7 +26,7 @@ def load_env_keys() -> set[str]:
     try:
         text = ENV_FILE.read_text()
     except FileNotFoundError:
-        fail(f"{ENV_FILE} missing - run /opt/stacks/compose.sh once first")
+        fail(f"{ENV_FILE} missing - run /opt/stacks/stacks.py (or init.sh) once first")
         raise AssertionError("unreachable")
     lines = text.splitlines()
     return {
