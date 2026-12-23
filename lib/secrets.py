@@ -1,6 +1,8 @@
 """Generated secrets + non-secret defaults (print-once policy)."""
 import shutil
+import os
 import subprocess
+from pathlib import Path
 import sys
 
 from .env import ENV, has_secret, parse_env, set_kv
@@ -48,6 +50,26 @@ def gen_secrets():
         pw = _rand(["openssl", "rand", "-base64", "24"])
         set_kv("LLDAP_SERVICE_ACCOUNT_PASSWORD", pw)
         print(f"lldap svc-apps password: {pw}   (copy NOW, shown once)")
+
+    for k in ("AUTHELIA_SESSION_SECRET", "AUTHELIA_OIDC_HMAC_SECRET",
+              "AUTHELIA_STORAGE_KEY", "OIDC_JELLYFIN_CLIENT_SECRET",
+              "AUTHELIA_JWT_SECRET"):
+        if not has_secret(k, env):
+            set_kv(k, _rand(["openssl", "rand", "-hex", "32"]))
+
+    if not has_secret("AUTHELIA_RSA_KEY_FILE", env):
+        base = os.environ.get("AUTHELIA_JWKS_DIR", "/srv/authelia/jwks")
+        keyp = Path(base) / "rsa.256.pem"
+        if not keyp.exists():
+            keyp.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["openssl", "genrsa", "-out", str(keyp), "2048"], check=True)
+            keyp.chmod(0o600)
+        set_kv("AUTHELIA_RSA_KEY_FILE", str(keyp))
+
+    if not has_secret("JELLYFIN_PUBLIC_HOST", env):
+        tld = parse_env().get("TOP_LEVEL_DOMAIN", "")
+        if tld:
+            set_kv("JELLYFIN_PUBLIC_HOST", f"media.{tld}")
 
     for k, v in DEFAULTS.items():
         set_kv(k, v)

@@ -49,6 +49,16 @@ def srv_prep():
     media.chmod(0o1777)
 
 
+def jellyfin_ldap_disable(env):
+    """Disable the LDAP auth integration only (plugin + LDAP-Auth.xml.j2 stay).
+    Removes the rendered config so the plugin has no backend to use; deletion
+    of the plugin/j2 is deferred to the bootstrap cleanup round."""
+    xml = Path("/srv/jellyfin/config/plugins/configurations/LDAP-Auth.xml")
+    if xml.exists():
+        xml.unlink()
+        print("jellyfin: LDAP-Auth.xml removed (plugin disabled)")
+
+
 def jellyfin_ldap(env):
     jf = Path("/srv/jellyfin/config")
     (jf / "plugins/configurations").mkdir(parents=True, exist_ok=True)
