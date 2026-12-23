@@ -7,6 +7,11 @@ services:
       - 127.0.0.1:8090:8090
     volumes:
       - /srv/beszel:/beszel_data
+    environment:
+      # CF Access in front of the tunnel is the real auth; hub just
+      # auto-authenticates the single admin (account seeded once at first boot).
+      - AUTO_LOGIN=${ADMIN_USER}@${TOP_LEVEL_DOMAIN}
+      - DISABLE_PASSWORD_AUTH=true
   agent:
     image: henrygd/beszel-agent:latest
     container_name: beszel-agent
