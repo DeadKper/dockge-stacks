@@ -275,6 +275,21 @@ def gen_compose(d):
             sys.exit(f"gen.py failed for {d.name} - aborting")
 
 
+def load_bootstrap(d):
+    """Import <stack>/bootstrap.py if present, else None. Module exposes
+    ensure(env, compose_up)/recreate(env) (and optionally prepare(env) pre-up)."""
+    b = d / "bootstrap.py"
+    if not b.exists():
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(f"{d.name}_bootstrap", b)
+    if spec is None or spec.loader is None:
+        sys.exit(f"cannot load {b}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def status():
     run(["docker", "compose", "ls"])
 
@@ -293,16 +308,27 @@ def cmd_up(names, recreate, no_docker=False):
         return
     for d in stack_dirs(names):
         print(f"=== {d.name}")
+        boot = load_bootstrap(d)
         try:
+            if boot and hasattr(boot, "prepare"):
+                boot.prepare(env)
             gen_compose(d)
             if recreate:
+                if boot and hasattr(boot, "recreate"):
+                    compose(d, "down", check=False)
+                    boot.recreate(env)  # owns delete-state + up + ensure
+                    continue
                 if compose(d, "ps", "-q", check=False).stdout.strip():
                     compose(d, "down")
                 compose(d, "up", "-d", "--force-recreate", "--remove-orphans")
             else:
                 compose(d, "up", "-d", "--remove-orphans")
+            if boot:
+                boot.ensure(env, compose_up=lambda d=d: compose(d, "up", "-d"))
         except RuntimeError as e:
             print(f"WARN: {e}", file=sys.stderr)  # up WARNs keep exit 0
+            if boot and hasattr(boot, "ensure"):
+                print(f"WARN: skipping {d.name} bootstrap (stack not up)", file=sys.stderr)
 
 
 def cmd_down(names, no_docker=False):
