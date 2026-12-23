@@ -13,3 +13,12 @@ services:
       - ./lstu.conf:/home/lstu/lstu.conf:ro
     ports:
       - "127.0.0.1:3001:8080"
+    networks:
+      - default
+      # reach lldap:3890 for the auth-gate (ldap block in lstu.conf)
+      - lldap_default
+
+networks:
+  lldap_default:
+    external: true
+    name: lldap_default
