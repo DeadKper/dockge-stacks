@@ -44,8 +44,9 @@ notifier:
     filename: /config/notification.txt
 
 webauthn:
-  enable_passkey_login: true
-  # NEVER toggle this off later: toggling invalidates existing registrations.
+  # TOTP-only second factor (user decision). Disabling also removes passkey
+  # login from the portal. Never re-enable without re-checking 4.41+ semantics.
+  disable: true
 
 identity_validation:
   reset_password:
