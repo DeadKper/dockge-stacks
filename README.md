@@ -21,13 +21,13 @@ Shared conventions:
 
 ### lldap
 Central auth. LDAP :3890 and web UI :17170 reachable only via containers on
-`lldap_default` network / Cloudflare Tunnel (`lldap.deadkper.com`). Bind DN:
-`uid=admin,ou=people,dc=deadkper,dc=com` (`.env`: LLDAP_ADMIN_PASSWORD).
+`lldap_default` network / Cloudflare Tunnel (`lldap.<TOP_LEVEL_DOMAIN>`). Bind DN:
+`uid=admin,ou=people,${LLDAP_BASE_DN}` (`.env`: LLDAP_ADMIN_PASSWORD).
 Note: `LLDAP_LDAP_USER_PASS` in .env is a retired name — nothing reads it.
 
 ### mail (stalwart)
 Full mail server (SMTP 25/465/587, IMAP 143/993, UI 8080→127.0.0.1 only).
-Mail domain deadkper.com, UI/webmail on mail.deadkper.com via Tunnel.
+Mail domain from `.env` (TOP_LEVEL_DOMAIN), UI/webmail on `mail.<TOP_LEVEL_DOMAIN>` via Tunnel.
 Directory: lldap (same host). STALWART_ADMIN_PASSWORD in .env for the
 first-start wizard; afterwards config lives in /srv/stalwart/etc/config.toml.
 DNS to publish after wizard: MX + SPF + DKIM + DMARC (wizard computes them).
@@ -35,7 +35,7 @@ Requires ufw allows for 25/465/587/143/993 and rDNS set in netcup SCP.
 
 ### dockge
 The panel itself. UI on 127.0.0.1:5001, exposed only via Cloudflare Tunnel
-(`dockge.deadkper.com` → `http://localhost:5001`, protect with an Access policy).
+(`dockge.<TOP_LEVEL_DOMAIN>` → `http://localhost:5001`, protect with an Access policy).
 Manages the stacks in `/opt/stacks` directly — this repo IS its stacks dir.
 
 ### vaultwarden
@@ -88,7 +88,7 @@ Tailscale at http://homelab:8096 . Add storage volumes when you know where media
 ## Backups (restic, host-level, not a stack)
 
 Install: `apt install restic` + `rclone`. Nightly:
-  restic -r rclone:b2:deadkper-backups backup /srv --exclude=*.lock
+  restic -r rclone:b2:stacks-backups backup /srv --exclude=*.lock
 Keep a second copy on object storage (rclone remote). Vaultwarden DB: use
 `sqlite3 .backup` (see vaultwarden stack's backup hook) — never cp a live DB.
 

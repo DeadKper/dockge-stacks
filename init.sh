@@ -70,7 +70,8 @@ fi
 # --- clone stacks (skip if present) ---
 mkdir -p /opt/stacks /opt/backups /srv
 if [ ! -d /opt/stacks/.git ]; then
-  git clone https://github.com/DeadKper/dockge-stacks.git /opt/stacks \
+  # point this at your own fork/repo of dockge-stacks
+  git clone <YOUR-STACKS-REPO-URL> /opt/stacks \
     || echo "WARN: clone failed - do it manually"
 fi
 
