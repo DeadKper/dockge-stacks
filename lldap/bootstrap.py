@@ -119,40 +119,26 @@ def _sync_admin_password(env):
     """Reconcile .env's LLDAP_ADMIN_PASSWORD into the DB. lldap only sets the
     admin password from LLDAP_LDAP_USER_PASS on FIRST boot (fresh DB); later env
     changes are ignored, and the DB value is the bind ground truth for
-    Jellyfin/NC. We always push (self-reset via API is impossible without valid
-    creds), idempotent: resetting to the same value is a no-op for binds."""
+    Jellyfin/NC (LDAP-Auth.xml). If .env's value fails to authenticate, the DB
+    holds an older truth we cannot recover from here — fatal, with a hint to
+    copy the working bind password from Jellyfin's LDAP-Auth.xml into .env."""
     pw = env.get("LLDAP_ADMIN_PASSWORD", "")
     if not pw:
         return
-    # auth needs the CURRENT DB password. The container env (LLDAP_LDAP_USER_PASS)
-    # is only truth on a fresh DB — after our own sync (or Jellyfin-era resets) the
-    # DB holds the LAST synced value, which lives in Jellyfin's LDAP-Auth.xml.
-    # Try in order: .env value → container env value; 401 on both is fatal.
-    # ponytail: values travel as container env (docker exec -e) — host-side "$VAR"
-    # expansion in the exec argv has no value (empty string), the known 401 trap
-    candidates = [pw]
-    cur = stacks.run(["docker", "exec", "lldap", "printenv", "LLDAP_LDAP_USER_PASS"],
-                     capture_output=True, text=True).stdout.strip()
-    if cur:
-        candidates.append(cur)
-    ok = None
-    last = ""
-    for auth in candidates:
-        # args must be expanded INSIDE the container shell: host-side "$AP" in
-        # exec argv is expanded on the HOST where AP is unset (empty) → 401
-        r = stacks.run(["docker", "exec",
-                        "-e", f"AP={auth}",
-                        "-e", f"NP={pw}",
-                        "lldap", "sh", "-c",
-                        "/app/lldap_set_password --base-url http://localhost:17170 "
-                        "--admin-password \"$AP\" --username admin --password \"$NP\""],
-                       capture_output=True, text=True)
-        if r.returncode == 0:
-            ok = auth
-            break
-        last = (r.stderr or "").strip().splitlines()[0] if r.stderr else "unknown error"
-    if ok is None:
-        sys.exit(f"admin password sync failed with every known credential: {last}")
+    r = stacks.run(["docker", "exec",
+                    "-e", f"AP={pw}",
+                    "-e", f"NP={pw}",
+                    "lldap", "sh", "-c",
+                    # args expand INSIDE the container shell; host-side expansion
+                    # of exec argv vars is empty (the 401-with-empty-pw trap)
+                    "/app/lldap_set_password --base-url http://localhost:17170 "
+                    "--admin-password \"$AP\" --username admin --password \"$NP\""],
+                   capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit("admin password sync failed: .env's LLDAP_ADMIN_PASSWORD does not "
+                 "match the DB and cannot self-reset. Copy the current bind password "
+                 "from /srv/jellyfin/config/plugins/configurations/LDAP-Auth.xml "
+                 "(LdapBindPassword) into .env, re-run.")
 
 
 def ensure(env, compose_up):
