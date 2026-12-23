@@ -20,9 +20,11 @@ import stacks  # noqa: E402
 
 STACK = "authelia"
 CONFIG = Path("/srv/authelia/config")
-CONFIG_YML = HERE / "config.yml"
+CONFIG_YML = HERE / "config.yml"          # template render target (staging)
 USERS_YML = CONFIG / "users.yml"
 HEALTH_URL = "http://127.0.0.1:9091/api/health"
+# Authelia's default load path is /config/configuration.yml — mount name, not
+# the j2 name.
 
 
 def _env(env=None):
@@ -67,12 +69,13 @@ def prepare(env):
     }
     tmp_cfg = HERE / "config.yml.new"
     render(HERE / "config.yml.j2", tmp_cfg, values)
-    if not CONFIG_YML.exists() or CONFIG_YML.read_text() != tmp_cfg.read_text():
-        tmp_cfg.replace(CONFIG_YML)  # atomic-ish swap: only touch on real change
+    target = CONFIG / "configuration.yml"  # Authelia's default load path
+    (CONFIG).mkdir(parents=True, exist_ok=True)
+    if not target.exists() or target.read_text() != tmp_cfg.read_text():
+        tmp_cfg.replace(target)  # atomic-ish swap: only touch on real change
     else:
         tmp_cfg.unlink()
 
-    (CONFIG).mkdir(parents=True, exist_ok=True)
     if not USERS_YML.exists() or USERS_YML.read_text().strip() == "":
         _seed_users(env)
     else:
