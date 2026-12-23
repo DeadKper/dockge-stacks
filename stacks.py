@@ -335,8 +335,8 @@ def main():
     if not a.cmd:
         ap.error("nothing to do: give a command (up/down/env) or --status")
     if a.cmd == "env":
-        if a.stacks or a.recreate:
-            ap.error("env takes no further arguments (usage: stacks env update)")
+        if a.stacks not in ([], ["update"]):
+            ap.error("usage: stacks env update")
         cmd_env_update()
         return
     if a.cmd == "up":
