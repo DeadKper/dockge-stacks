@@ -11,7 +11,13 @@ log:
 # two_factor and deadlock first login/passkey registration. Client-level
 # authorization_policy in the OIDC client governs per-client.
 access_control:
+  # global default stays one_factor (no deadlock: users can always log in).
+  # Jellyfin requires 2FA per-domain; this is what makes the portal offer
+  # TOTP/passkey registration ("no protected applications" hides it otherwise).
   default_policy: one_factor
+  rules:
+    - domain: {{ jellyfin_host }}
+      policy: two_factor
 
 authentication_backend:
   # file DB = end-state user store (user decision: full migration to Authelia;
