@@ -104,8 +104,9 @@ def test_templates():
     check("j2 bind_pw", "{{ bind_pw }}" in j2)
     check("j2 groups", "{{ admin_group }}" in j2 and "{{ search_group }}" in j2)
     check("lstu secrets", "{{ secret1 }}" in lstu and "{{ secret2 }}" in lstu)
-    check("no .example leftovers besides .env.example",
+    check("no .example leftovers",
           [str(p) for p in repo.glob("**/*.example") if p.name != ".env.example"] == [])
+    check("env template exists", (repo / ".env.j2").exists())
 
 
 if __name__ == "__main__":

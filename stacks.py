@@ -27,7 +27,7 @@ except ImportError:
 
 STACKS = Path(__file__).resolve().parent  # resolve(): /usr/local/bin/stacks is a symlink
 ENV = STACKS / ".env"
-ENV_EXAMPLE = STACKS / ".env.example"
+ENV_TEMPLATE = STACKS / ".env.j2"
 
 # exit codes: usage/validation/gate/gen.py/no-such-stack -> 1 (argparse usage -> 2);
 # down of valid targets -> 0; up with stack WARNs -> 0.
@@ -38,19 +38,22 @@ def run(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
-# --- .env: create from example if missing, then read/write helpers ---
+# --- .env: create from .env.j2 if missing, then read/write helpers ---
 
 def ensure_env_file():
     if not (STACKS / ".git").exists():
         sys.exit("run on the server with /opt/stacks checked out")
     if not ENV.exists():
-        if not ENV_EXAMPLE.exists():
-            sys.exit(f"missing {ENV_EXAMPLE} - broken checkout")
-        try:
-            shutil.copy(ENV_EXAMPLE, ENV)
-            ENV.chmod(0o600)
-        except OSError as e:
-            sys.exit(f"cannot create {ENV}: {e}")
+        render_env()
+
+
+def render_env():
+    """Render .env from .env.j2: existing values win, missing keys get '' (or a
+    generated value when the caller pre-seeded one into `values`)."""
+    if not ENV_TEMPLATE.exists():
+        sys.exit(f"missing {ENV_TEMPLATE} - broken checkout")
+    values = parse_env()
+    render(ENV_TEMPLATE, ENV, values, mode=0o600)
 
 
 def parse_env(path=ENV):
@@ -100,18 +103,16 @@ def cmd_env_update():
     except OSError as e:
         sys.exit(f"cannot back up {ENV}: {e}")
     print(f"backup: {bkp}")
-    example_keys = [ln.split("=", 1)[0] for ln in ENV_EXAMPLE.read_text().splitlines()
-                    if ln.strip() and not ln.strip().startswith("#") and "=" in ln]
-    missing = [k for k in example_keys if not has_secret(k, env)]
-    if missing:
-        print("missing keys: " + ", ".join(missing))
-    gen_secrets()  # fills what it can (also non-example group defaults)
+    gen_secrets()  # fills what it can before render
+    before = parse_env()
+    render_env()
     env = parse_env()
-    for k in missing:
-        if has_secret(k, env):
-            print(f"generated: {k}")
-        else:
-            print(f"TODO: {k} still empty — fill manually (see .env.example comments)")
+    template_keys = [ln.split("{{", 1)[1].split("}}", 1)[0].strip()
+                     for ln in ENV_TEMPLATE.read_text().splitlines()
+                     if "{{" in ln and "}}" in ln]
+    for k in template_keys:
+        if not has_secret(k, env):
+            print(f"TODO: {k} still empty — fill manually")
 
 
 # --- generated secrets (print-once: plaintext stored nowhere else) ---
@@ -144,10 +145,11 @@ def gen_secrets():
         set_kv("LLDAP_ADMIN_PASSWORD", pw)
         print(f"lldap admin (bind) password: {pw}   (copy NOW, shown once)")
 
-    # group defaults: injected into .env as editable values (kept out of .env.example)
+    # non-secret defaults: live in .env.j2 as {{ KEY }} placeholders, rendered
+    # by render_env; set_kv here only covers pre-template .env files.
+    set_kv("LLDAP_BASE_DN", "dc=deadkper,dc=com")
     set_kv("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin")
     set_kv("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly")
-    set_kv("LLDAP_BASE_DN", "dc=deadkper,dc=com")
     set_kv("JELLYFIN_LDAP_SEARCH_GROUP", "lldap_apps")
 
 
