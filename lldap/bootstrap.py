@@ -18,10 +18,11 @@ STACK = "lldap"
 LDAP_PORT = ("127.0.0.1", 3890)
 WAIT_SECS = 60
 
-GROUPS_TEMPLATE = HERE / "bootstrap" / "groups.json.j2"
-USERS_TEMPLATE = HERE / "bootstrap" / "users.json.j2"
-GROUPS_OUT = HERE / "bootstrap" / "groups.json"
-USERS_OUT = HERE / "bootstrap" / "users.json"
+# upstream bootstrap.sh expects /bootstrap/{group,user}-configs/*.json
+GROUPS_TEMPLATE = HERE / "bootstrap" / "group-configs" / "groups.json.j2"
+USERS_TEMPLATE = HERE / "bootstrap" / "user-configs" / "users.json.j2"
+GROUPS_OUT = HERE / "bootstrap" / "group-configs" / "groups.json"
+USERS_OUT = HERE / "bootstrap" / "user-configs" / "users.json"
 
 # LDAP client seam for tests: monkeypatch ldap_* module-level functions.
 
