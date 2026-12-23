@@ -1,0 +1,28 @@
+services:
+  authelia:
+    image: authelia/authelia:4.39
+    container_name: authelia
+    restart: unless-stopped
+    # loopback publish only: cloudflared is a HOST systemd service and reaches
+    # it via http://localhost:9091 (same pattern as lstu/beszel/vaultwarden).
+    # Never bind 0.0.0.0 — the portal is public only through the tunnel.
+    ports:
+      - "127.0.0.1:9091:9091"
+    volumes:
+      - /srv/authelia/config:/config
+    environment:
+      - X_AUTHELIA_SESSION_SECRET_FILE=/run/secrets/session_secret
+      - X_AUTHELIA_JWT_SECRET_FILE=/run/secrets/oidc_hmac_secret
+      - X_AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE=/run/secrets/storage_key
+    secrets:
+      - session_secret
+      - oidc_hmac_secret
+      - storage_key
+
+secrets:
+  session_secret:
+    file: /run/authelia-secrets/session_secret
+  oidc_hmac_secret:
+    file: /run/authelia-secrets/oidc_hmac_secret
+  storage_key:
+    file: /run/authelia-secrets/storage_key

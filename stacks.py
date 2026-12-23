@@ -115,7 +115,9 @@ def cmd_up(names, recreate, no_docker=False):
     link_envs()
     upprep.lstu_conf()
     upprep.srv_prep()
-    upprep.jellyfin_ldap(env)
+    # Jellyfin now authenticates via Authelia OIDC (SSO plugin), not LDAP.
+    # Keep plugin + LDAP-Auth.xml.j2 in repo; LDAP-Auth.xml is disabled server-side.
+    upprep.jellyfin_ldap_disable(env)
     if no_docker:  # sandbox hook for verification: skip all real docker ops
         return
     for d in stack_dirs(names):
