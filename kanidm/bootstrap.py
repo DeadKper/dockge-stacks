@@ -41,7 +41,7 @@ def _kcli_batch(env, commands):
                  "-e", "KANIDM_PASSWORD=" + pw,
                  "kanidm/tools:latest",
                  "sh", "-c",
-                 f"kanidm login --url {URL} --name admin --password '$KANIDM_PASSWORD'"
+                 f'kanidm login --url {URL} --name admin --password "$KANIDM_PASSWORD"'
                  f" >/dev/null && {script}"])
 
 
@@ -103,7 +103,7 @@ def ensure(env, compose_up=None, set_kv=None):
                             "-e", "KANIDM_PASSWORD=" + env["KANIDM_ADMIN_PASSWORD"],
                             "kanidm/tools:latest", "sh", "-c",
                             f"kanidm login --url {URL} --name admin "
-                            f"--password '$KANIDM_PASSWORD' >/dev/null && "
+                            f'--password "$KANIDM_PASSWORD" >/dev/null && '
                             f"kanidm person credential {uid} set-password"],
                            input=pw + "\n" + pw + "\n",
                            capture_output=True, text=True)
