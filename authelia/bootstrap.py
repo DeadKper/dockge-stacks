@@ -107,12 +107,14 @@ def _seed_users(env):
     if not hash_line:
         sys.exit(f"authelia: could not parse argon2 output: {argon.stdout!r}")
     domain = env.get("TOP_LEVEL_DOMAIN", "deadkper.com")
+    # 4.39 file backend requires a top-level 'users:' key
     USERS_YML.write_text(
-        f"{uid}:\n"
-        f"  displayname: {uid}\n"
-        f"  email: {uid}@{domain}\n"
-        f"  groups: []\n"
-        f"  password: {hash_line}\n")
+        "users:\n"
+        f"  {uid}:\n"
+        f"    displayname: {uid}\n"
+        f"    email: {uid}@{domain}\n"
+        f"    groups: []\n"
+        f"    password: {hash_line}\n")
     USERS_YML.chmod(0o600)
     print(f"authelia: users.yml seeded for {uid}")
 
