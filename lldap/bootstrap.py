@@ -19,6 +19,7 @@ from lib.xproc import clear_glob, render, run  # noqa: E402
 import stacks  # noqa: E402  (for compose/gen via stacks module)
 
 STACK = "lldap"
+LDAP_HOST = "127.0.0.1"
 LDAP_PORT = ("127.0.0.1", 3890)
 
 # upstream bootstrap.sh: ONE JSON object per file in {group,user}-configs
@@ -28,17 +29,31 @@ GROUP_TEMPLATE = GROUPS_DIR / "group.json.j2"
 USER_TEMPLATE = USERS_DIR / "user.json.j2"
 
 
-def ldap_search(query):
-    r = dockerx.docker_exec(run, "lldap", ["/app/lldap", "search", "-q", query])
+def _env(env=None):
+    if env is not None:
+        return env
+    from lib.env import parse_env
+    return parse_env()
+
+
+def ldap_search(query, env=None):
+    # lldap binary has no search subcommand; ldap-utils (host) binds as svc-apps
+    # with the strict-readonly account (hostport 3890, localhost namespace)
+    e = _env(env)
+    base = e.get("LLDAP_BASE_DN", "dc=deadkper,dc=com")
+    r = run(["ldapsearch", "-x", "-H", f"ldap://{LDAP_HOST}:{LDAP_PORT[1]}",
+             "-D", f"uid=svc-apps,ou=people,{base}",
+             "-w", e.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
+             "-b", base, query, "dn"], capture_output=True, text=True)
     return r.stdout
 
 
 def user_exists(env, uid):
-    return f"uid={uid}," in ldap_search(f"(uid={uid})")
+    return f"uid={uid}," in ldap_search(f"(uid={uid})", env)
 
 
 def group_exists(env, name):
-    return f"cn={name}," in ldap_search(f"(cn={name})")
+    return f"cn={name}," in ldap_search(f"(cn={name})", env)
 
 
 def human_admin_ok(env):

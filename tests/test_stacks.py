@@ -145,7 +145,7 @@ def test_lldap_bootstrap():
                 "(cn=lldap_apps_admin)": "cn=lldap_apps_admin,ou=groups",
                 "(cn=lldap_strict_readonly)": "cn=lldap_strict_readonly,ou=groups",
                 "(cn=lldap_apps)": "cn=lldap_apps,ou=groups"}
-    mod.ldap_search = lambda q: existing.get(q.strip("()") and q, "")
+    mod.ldap_search = lambda q, env=None: existing.get(q.strip("()") and q, "")
     lnet.port_open = lambda *a, **k: True
     mod.port_open = lnet.port_open
     check("lldap boot: all present -> True", mod.is_bootstrapped(env) is True)
@@ -208,7 +208,7 @@ def test_password_incident_guards(mod=None):
         import lib.net as lnet
         lnet.port_open = lambda *a, **k: True  # simulate live lldap
         existing = {"(uid=missael)": "uid=missael,", "(uid=svc-apps)": "uid=svc-apps,"}
-        mod.ldap_search = lambda q: existing.get(q.strip("()") and q, "")
+        mod.ldap_search = lambda q, env=None: existing.get(q.strip("()") and q, "")
         mod._render_configs(env)
         mj = _json.loads((users_dir / "user-missael.json").read_text())
         sj = _json.loads((users_dir / "user-svc-apps.json").read_text())
