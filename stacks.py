@@ -52,7 +52,7 @@ def render_env():
     generated value when the caller pre-seeded one into `values`)."""
     if not ENV_TEMPLATE.exists():
         sys.exit(f"missing {ENV_TEMPLATE} - broken checkout")
-    values = parse_env()
+    values = parse_env() if ENV.exists() else {}
     render(ENV_TEMPLATE, ENV, values, mode=0o600)
 
 
