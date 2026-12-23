@@ -115,6 +115,26 @@ def _lldap_url():
     return "http://localhost:17170"  # inside the container
 
 
+def _sync_admin_password(env):
+    """Reconcile .env's LLDAP_ADMIN_PASSWORD into the DB. lldap only sets the
+    admin password from LLDAP_LDAP_USER_PASS on FIRST boot (fresh DB); later env
+    changes are ignored, and the DB value is the bind ground truth for
+    Jellyfin/NC. We always push (self-reset via API is impossible without valid
+    creds), idempotent: resetting to the same value is a no-op for binds."""
+    pw = env.get("LLDAP_ADMIN_PASSWORD", "")
+    if not pw:
+        return
+    r = stacks.run(["docker", "exec",
+                    "lldap", "/app/lldap_set_password",
+                    "--base-url", "http://localhost:17170",
+                    "--admin-password", pw,
+                    "--username", "admin",
+                    "--password", pw],
+                   capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"admin password sync failed: {r.stderr}")
+
+
 def ensure(env, compose_up):
     up_ok = compose_up() if compose_up else True
     if not up_ok:
@@ -124,6 +144,7 @@ def ensure(env, compose_up):
     _render_configs(env)
     if not env.get("ADMIN_USER", ""):
         print("WARN: ADMIN_USER empty in .env — human admin not created", file=sys.stderr)
+    _sync_admin_password(env)  # DB is ground truth for admin's pw; .env drifts
     r = stacks.run(["docker", "exec",
                     "-e", f"LLDAP_URL={_lldap_url()}",
                     "-e", "LLDAP_ADMIN_USERNAME=admin",
