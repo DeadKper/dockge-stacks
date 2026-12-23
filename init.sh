@@ -172,9 +172,17 @@ EOF
 # --- bootstrap: secrets, lstu.conf, data dirs (idempotent, never overwrites) ---
 # stacks up also brings every stack up; lstu needs a build on first run (no
 # upstream image), which happens via its `up -d`.
+# env update bootstraps .env (create/secrets/reconcile); up is gated on
+# ENV_SETUP=true so the user can review secrets before anything goes live.
 ln -sf /opt/stacks/stacks.py /usr/local/bin/stacks
 if [ -f /opt/stacks/stacks.py ]; then
-  stacks up || echo "WARN: stacks up failed - run it manually"
+  stacks env update
+  if grep -qE '^ENV_SETUP=true$' /opt/stacks/.env; then
+    stacks up || echo "WARN: stacks up failed - run it manually"
+  else
+    echo "NOTE: .env ready for review at /opt/stacks/.env"
+    echo "      set ENV_SETUP=true then run: stacks up"
+  fi
 else
   echo "WARN: stacks.py not found - bootstrap skipped"
 fi
