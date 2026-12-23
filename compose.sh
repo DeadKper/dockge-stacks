@@ -22,10 +22,10 @@ if [ ! -f "$ENV" ]; then
   chmod 600 "$ENV"
 fi
 
-set_kv() { # key value — only writes if key missing or empty
+set_kv() { # key value — only writes if key missing or empty; single-quoted value
   local k=$1 v=$2
   if grep -qE "^${k}=..*" "$ENV"; then return; fi
-  sed -i "s|^${k}=.*|${k}=${v}|" "$ENV"
+  sed -i "s|^${k}=.*|${k}='${v}'|" "$ENV"
 }
 
 # random secrets for keys left empty: VAULTWARDEN_ADMIN_TOKEN needs an argon2 hash.
