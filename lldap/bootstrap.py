@@ -111,6 +111,10 @@ def _render_configs(env):
         stacks.render(USER_TEMPLATE, USERS_DIR / f"user-{u['id']}.json", {"u": u})
 
 
+def _lldap_url():
+    return "http://localhost:17170"  # inside the container
+
+
 def ensure(env, compose_up):
     up_ok = compose_up() if compose_up else True
     if not up_ok:
@@ -120,7 +124,11 @@ def ensure(env, compose_up):
     _render_configs(env)
     if not env.get("ADMIN_USER", ""):
         print("WARN: ADMIN_USER empty in .env — human admin not created", file=sys.stderr)
-    r = stacks.run(["docker", "exec", "lldap", "/app/bootstrap.sh"],
+    r = stacks.run(["docker", "exec",
+                    "-e", f"LLDAP_URL={_lldap_url()}",
+                    "-e", "LLDAP_ADMIN_USERNAME=admin",
+                    "-e", f"LLDAP_ADMIN_PASSWORD={env['LLDAP_ADMIN_PASSWORD']}",
+                    "lldap", "/app/bootstrap.sh"],
                    capture_output=True, text=True)
     print(r.stdout, end="")
     if r.returncode != 0:

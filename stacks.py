@@ -145,6 +145,12 @@ def gen_secrets():
         set_kv("LLDAP_ADMIN_PASSWORD", pw)
         print(f"lldap admin (bind) password: {pw}   (copy NOW, shown once)")
 
+    if not has_secret("LLDAP_SERVICE_ACCOUNT_PASSWORD", env):
+        pw = run(["openssl", "rand", "-base64", "24"],
+                 capture_output=True, text=True).stdout.strip()
+        set_kv("LLDAP_SERVICE_ACCOUNT_PASSWORD", pw)
+        print(f"lldap svc-apps password: {pw}   (copy NOW, shown once)")
+
     # non-secret defaults: live in .env.j2 as {{ KEY }} placeholders, rendered
     # by render_env; set_kv here only covers pre-template .env files.
     set_kv("LLDAP_BASE_DN", "dc=deadkper,dc=com")
