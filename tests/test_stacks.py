@@ -7,6 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import stacks  # noqa: E402
+from lib import env as lenv  # noqa: E402
+from lib.xproc import render  # noqa: E402
 
 FAILS = []
 
@@ -40,17 +42,17 @@ def test_set_kv():
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / "test.env"
         p.write_text("A=old\nB=\n")
-        stacks.set_kv("B", "new", p)
-        stacks.set_kv("C", "added", p)
-        stacks.set_kv("A", "must-not-overwrite", p)
+        lenv.set_kv("B", "new", p)
+        lenv.set_kv("C", "added", p)
+        lenv.set_kv("A", "must-not-overwrite", p)
         env = stacks.parse_env(p)
         check("set_kv fills empty", env["B"] == "new")
         check("set_kv appends missing", env["C"] == "added")
         check("set_kv never overwrites", env["A"] == "old")
         before = p.read_text()
-        stacks.set_kv("A", "x", p)
-        stacks.set_kv("B", "x", p)
-        stacks.set_kv("C", "x", p)
+        lenv.set_kv("A", "x", p)
+        lenv.set_kv("B", "x", p)
+        lenv.set_kv("C", "x", p)
         check("set_kv idempotent", p.read_text() == before)
 
 
@@ -60,7 +62,7 @@ def test_render():
     values = {"base_dn": "dc=test,dc=org", "bind_pw": "pw&|special",
               "admin_group": "g_admin", "search_group": "g_search"}
     out = Path(tempfile.mkdtemp()) / "LDAP-Auth.xml"
-    stacks.render(repo / "jellyfin" / "LDAP-Auth.xml.j2", out, values)
+    render(repo / "jellyfin" / "LDAP-Auth.xml.j2", out, values)
     xml = out.read_text()
     for var, val in values.items():
         check(f"render {var}", val in xml)
@@ -123,10 +125,8 @@ def test_lldap_bootstrap():
     spec_ok = True
     here = Path(__file__).resolve().parent.parent / "lldap"
     sys.path.insert(0, str(here))
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("lldap_bootstrap", here / "bootstrap.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    lboot = __import__("bootstrap")  # dynamic: static analysis can't resolve dir-relative
+    mod = lboot
 
     env = {"ADMIN_USER": "missael", "ADMIN_PASSWORD": "x",
            "LLDAP_ADMIN_PASSWORD": "bindpw", "LLDAP_BASE_DN": "dc=d,dc=com",
@@ -134,8 +134,10 @@ def test_lldap_bootstrap():
            "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
            "LLDAP_SERVICE_ACCOUNT_PASSWORD": "svc"}
 
-    # is_bootstrapped False when port closed
-    mod.port_open = lambda *a, **k: False
+    # is_bootstrapped False when port closed (net.port_open monkeypatched)
+    import lib.net as lnet
+    lnet.port_open = lambda *a, **k: False
+    mod.port_open = lnet.port_open
     check("lldap boot: port closed -> False", mod.is_bootstrapped(env) is False)
 
     # mock: svc-apps + all groups exist, human admin exists -> True
@@ -144,7 +146,8 @@ def test_lldap_bootstrap():
                 "(cn=lldap_strict_readonly)": "cn=lldap_strict_readonly,ou=groups",
                 "(cn=lldap_apps)": "cn=lldap_apps,ou=groups"}
     mod.ldap_search = lambda q: existing.get(q.strip("()") and q, "")
-    mod.port_open = lambda *a, **k: True
+    lnet.port_open = lambda *a, **k: True
+    mod.port_open = lnet.port_open
     check("lldap boot: all present -> True", mod.is_bootstrapped(env) is True)
 
     # partial: group missing -> False (self-heal signal)
@@ -160,9 +163,9 @@ def test_lldap_bootstrap():
         gt.write_text("{{ groups | tojson(indent=2) }}\n")
         ut.write_text("{{ users | tojson(indent=2) }}\n")
         go, uo = tdir / "g.json", tdir / "u.json"
-        stacks.render(gt, go, {"groups": [{"name": g} for g in
+        render(gt, go, {"groups": [{"name": g} for g in
                        (env["LLDAP_APPS_ADMIN_GROUP"], env["LLDAP_SERVICE_ACCOUNT_GROUPS"], "lldap_apps")]})
-        stacks.render(ut, uo, {"users": [{"id": "svc-apps", "email": "s@x", "displayName": "S",
+        render(ut, uo, {"users": [{"id": "svc-apps", "email": "s@x", "displayName": "S",
                        "password": env["LLDAP_SERVICE_ACCOUNT_PASSWORD"], "groups": [env["LLDAP_SERVICE_ACCOUNT_GROUPS"]]}]})
         gj, uj = _json.loads(go.read_text()), _json.loads(uo.read_text())
         check("lldap boot: groups.json valid + env-derived",
@@ -175,6 +178,81 @@ def test_lldap_bootstrap():
     check("lldap boot: empty ADMIN_USER -> still True (admin not required)",
           mod.is_bootstrapped(env2) is True)
 
+
+def test_password_incident_guards(mod=None):
+    """The 2026-12-23 regression class: rendered configs must never carry a
+    password for an EXISTING user, and render_env must refuse to lose values."""
+    import tempfile, json as _json
+    if mod is None:
+        mod = __import__("bootstrap")
+
+    # 1. lldap _render_configs strips password for existing users, keeps for new
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        groups_dir = tdir / "group-configs"
+        users_dir = tdir / "user-configs"
+        groups_dir.mkdir(); users_dir.mkdir()
+        (groups_dir / "group.json.j2").write_text("{{ g | tojson }}")
+        (users_dir / "user.json.j2").write_text("{{ u | tojson }}")
+
+        env = {"ADMIN_USER": "missael", "ADMIN_PASSWORD": "human-pw",
+               "LLDAP_ADMIN_PASSWORD": "bindpw",
+               "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
+               "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
+               "LLDAP_SERVICE_ACCOUNT_PASSWORD": "svc-pw"}
+
+        mod.GROUPS_DIR = groups_dir
+        mod.USERS_DIR = users_dir
+        mod.GROUP_TEMPLATE = groups_dir / "group.json.j2"
+        mod.USER_TEMPLATE = users_dir / "user.json.j2"
+        import lib.net as lnet
+        lnet.port_open = lambda *a, **k: True  # simulate live lldap
+        existing = {"(uid=missael)": "uid=missael,", "(uid=svc-apps)": "uid=svc-apps,"}
+        mod.ldap_search = lambda q: existing.get(q.strip("()") and q, "")
+        mod._render_configs(env)
+        mj = _json.loads((users_dir / "user-missael.json").read_text())
+        sj = _json.loads((users_dir / "user-svc-apps.json").read_text())
+        check("password guard: existing user has NO password field",
+              "password" not in mj and "password" not in sj)
+
+        # new user (not in LDAP): password present
+        existing.clear()
+        mod._render_configs(env)
+        mj = _json.loads((users_dir / "user-missael.json").read_text())
+        sj = _json.loads((users_dir / "user-svc-apps.json").read_text())
+        check("password guard: new user KEEPS password",
+              mj.get("password") == "human-pw" and sj.get("password") == "svc-pw")
+
+        # stale rendered entries are cleaned
+        (users_dir / "user-gone.json").write_text("{}")
+        mod._render_configs(env)
+        check("password guard: stale configs cleared",
+              not (users_dir / "user-gone.json").exists())
+
+    # 2. env guard: lost values are fatal
+    import lib.env as lenv
+    with tempfile.TemporaryDirectory() as tmp:
+        old_env, old_tpl = lenv.ENV, lenv.ENV_TEMPLATE
+        lenv.ENV = Path(tmp) / ".env"
+        lenv.ENV_TEMPLATE = Path(tmp) / ".env.j2"
+        try:
+            lenv.ENV.write_text("KEEP=oldvalue\n")
+            lenv.ENV_TEMPLATE.write_text("KEEP={{ KEEP }}\nOTHER={{ OTHER }}\n")
+            prev = {"KEEP": "oldvalue"}
+            lenv.render_env()
+            lenv.guard_lost_values(prev)  # intact render -> no exit
+            check("env guard: intact render passes", True)
+            lenv.ENV.write_text("KEEP=\n")
+            try:
+                lenv.guard_lost_values(prev)
+                check("env guard: lost value exits", False)
+            except SystemExit as e:
+                check("env guard: lost value exits", "LOST" in str(e) and "KEEP" in str(e))
+        finally:
+            lenv.ENV, lenv.ENV_TEMPLATE = old_env, old_tpl
+
+
 test_lldap_bootstrap()
+test_password_incident_guards()
 print(f"\n{'FAILURES: ' + ', '.join(FAILS) if FAILS else 'ALL PASS'}")
 sys.exit(1 if FAILS else 0)

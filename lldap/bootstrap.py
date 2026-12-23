@@ -6,39 +6,30 @@ Modes:
   imported by stacks.py: ensure(env), recreate(env)
   standalone:            python3 bootstrap.py [up|--recreate]
 """
-import socket
+import shutil
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-import stacks  # noqa: E402
+from lib import dockerx  # noqa: E402
+from lib.env import parse_env  # noqa: E402
+from lib.net import port_open, wait_port  # noqa: E402
+from lib.xproc import clear_glob, render, run  # noqa: E402
+import stacks  # noqa: E402  (for compose/gen via stacks module)
 
 STACK = "lldap"
 LDAP_PORT = ("127.0.0.1", 3890)
-WAIT_SECS = 60
 
-# upstream bootstrap.sh expects /bootstrap/{group,user}-configs/*.json
 # upstream bootstrap.sh: ONE JSON object per file in {group,user}-configs
 GROUPS_DIR = HERE / "bootstrap" / "group-configs"
 USERS_DIR = HERE / "bootstrap" / "user-configs"
 GROUP_TEMPLATE = GROUPS_DIR / "group.json.j2"
 USER_TEMPLATE = USERS_DIR / "user.json.j2"
 
-# LDAP client seam for tests: monkeypatch ldap_* module-level functions.
-
-
-def port_open(host, port, timeout=2):
-    try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
-
 
 def ldap_search(query):
-    r = stacks.run(["docker", "exec", "lldap", "/app/lldap", "search", "-q", query],
-                   capture_output=True, text=True)
+    r = dockerx.docker_exec(run, "lldap", ["/app/lldap", "search", "-q", query])
     return r.stdout
 
 
@@ -63,56 +54,50 @@ def is_bootstrapped(env):
     group_names = [env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin"),
                    env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly"),
                    "lldap_apps"]
-    checks = [
+    return all([
         user_exists(env, "svc-apps"),
         all(group_exists(env, g) for g in group_names),
         human_admin_ok(env),
-    ]
-    return all(checks)
-
-
-def _wait_port(secs=WAIT_SECS):
-    import time
-    for _ in range(secs // 2):
-        if port_open(*LDAP_PORT):
-            return
-        time.sleep(2)
-    sys.exit(f"lldap not reachable on {LDAP_PORT} after {secs}s")
+    ])
 
 
 def _render_configs(env):
+    """Password-incident rule: passwords are ONLY included in configs for users
+    that do NOT yet exist in the DB. bootstrap.sh applies configs wholesale, so
+    a stale or wrong password field would reset a live account (bug of 2026-12-23)."""
     groups = [env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin"),
               env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly"),
               "lldap_apps"]
-    users = []
+    new_users = []   # get passwords
+    old_users = []   # password stripped
     uid = env.get("ADMIN_USER", "")
-    if uid:  # empty ADMIN_USER → skip human admin (WARN at ensure)
-        users.append({
+    if uid:
+        u = {
             "id": uid,
             "email": f"{uid}@deadkper.com",
             "displayName": uid,
             "password": env.get("ADMIN_PASSWORD", ""),
             "groups": [env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin")],
-        })
-    users.append({
+        }
+        (old_users if port_open(*LDAP_PORT) and user_exists(env, uid) else new_users).append(u)
+    svc = {
         "id": "svc-apps",
         "email": "svc-apps@deadkper.com",
         "displayName": "Service Apps",
         "password": env.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
         "groups": [env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly")],
-    })
+    }
+    (old_users if port_open(*LDAP_PORT) and user_exists(env, "svc-apps") else new_users).append(svc)
     # clear generated jsons so stale entries (renamed groups/users) don't linger
-    for d in (GROUPS_DIR, USERS_DIR):
-        for f in d.glob("*.json"):
-            f.unlink()
+    clear_glob(GROUPS_DIR)
+    clear_glob(USERS_DIR)
     for g in groups:
-        stacks.render(GROUP_TEMPLATE, GROUPS_DIR / f"group-{g}.json", {"g": {"name": g}})
-    for u in users:
-        stacks.render(USER_TEMPLATE, USERS_DIR / f"user-{u['id']}.json", {"u": u})
-
-
-def _lldap_url():
-    return "http://localhost:17170"  # inside the container
+        render(GROUP_TEMPLATE, GROUPS_DIR / f"group-{g}.json", {"g": {"name": g}})
+    for u in new_users + old_users:
+        payload = dict(u)
+        if u in old_users:
+            payload.pop("password", None)
+        render(USER_TEMPLATE, USERS_DIR / f"user-{u['id']}.json", {"u": payload})
 
 
 def _sync_admin_password(env):
@@ -125,15 +110,10 @@ def _sync_admin_password(env):
     pw = env.get("LLDAP_ADMIN_PASSWORD", "")
     if not pw:
         return
-    r = stacks.run(["docker", "exec",
-                    "-e", f"AP={pw}",
-                    "-e", f"NP={pw}",
-                    "lldap", "sh", "-c",
-                    # args expand INSIDE the container shell; host-side expansion
-                    # of exec argv vars is empty (the 401-with-empty-pw trap)
-                    "/app/lldap_set_password --base-url http://localhost:17170 "
-                    "--admin-password \"$AP\" --username admin --password \"$NP\""],
-                   capture_output=True, text=True)
+    r = dockerx.docker_exec(run, "lldap",
+                            ["/app/lldap_set_password --base-url http://localhost:17170 "
+                             "--admin-password \"$AP\" --username admin --password \"$NP\""],
+                            env={"AP": pw, "NP": pw}, shell=True)
     if r.returncode != 0:
         sys.exit("admin password sync failed: .env's LLDAP_ADMIN_PASSWORD does not "
                  "match the DB and cannot self-reset. Copy the current bind password "
@@ -146,17 +126,15 @@ def ensure(env, compose_up):
     if not up_ok:
         print("WARN: lldap failed to come up; skipping bootstrap", file=sys.stderr)
         return
-    _wait_port()
+    wait_port(*LDAP_PORT, what="lldap")
     _render_configs(env)
     if not env.get("ADMIN_USER", ""):
         print("WARN: ADMIN_USER empty in .env — human admin not created", file=sys.stderr)
     _sync_admin_password(env)  # DB is ground truth for admin's pw; .env drifts
-    r = stacks.run(["docker", "exec",
-                    "-e", f"LLDAP_URL={_lldap_url()}",
-                    "-e", "LLDAP_ADMIN_USERNAME=admin",
-                    "-e", f"LLDAP_ADMIN_PASSWORD={env['LLDAP_ADMIN_PASSWORD']}",
-                    "lldap", "/app/bootstrap.sh"],
-                   capture_output=True, text=True)
+    r = dockerx.docker_exec(run, "lldap", ["/app/bootstrap.sh"],
+                            env={"LLDAP_URL": "http://localhost:17170",
+                                 "LLDAP_ADMIN_USERNAME": "admin",
+                                 "LLDAP_ADMIN_PASSWORD": env["LLDAP_ADMIN_PASSWORD"]})
     print(r.stdout, end="")
     if r.returncode != 0:
         sys.exit(f"bootstrap.sh failed: {r.stderr}")
@@ -166,7 +144,6 @@ def recreate(env):
     stacks.compose(HERE, "down", check=False)
     data = Path("/srv/lldap/data")
     if data.exists():
-        import shutil
         try:
             shutil.rmtree(data)
         except OSError as e:
@@ -177,7 +154,7 @@ def recreate(env):
 
 if __name__ == "__main__":
     if "--recreate" in sys.argv:
-        recreate(stacks.parse_env())
+        recreate(parse_env())
     else:
         stacks.compose(HERE, "up", "-d")
-        ensure(stacks.parse_env(), compose_up=None)
+        ensure(parse_env(), compose_up=None)
