@@ -256,7 +256,27 @@ def test_password_incident_guards(mod=None):
             lenv.ENV, lenv.ENV_TEMPLATE = old_env, old_tpl
 
 
+def test_env_quoting():
+    """set_kv writes single-quoted; parse_env reads both quoted and bare."""
+    old_env, old_tpl = lenv.ENV, lenv.ENV_TEMPLATE
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            lenv.ENV = Path(tmp) / ".env"
+            lenv.ENV.write_text("EMPTY=\nKEEP=bare\n")
+            nasty = "$argon2id$v=19=m=65536=abc+/="
+            lenv.set_kv("EMPTY", nasty)
+            env = lenv.parse_env()
+            check("set_kv quotes value", "EMPTY='$" in lenv.ENV.read_text())
+            check("roundtrip $,=,+,/", env["EMPTY"] == nasty)
+            check("bare value still parses", env["KEEP"] == "bare")
+            lenv.set_kv("EMPTY", "second")  # idempotent: non-empty not overwritten
+            check("set_kv idempotent", lenv.parse_env()["EMPTY"] == nasty)
+    finally:
+        lenv.ENV, lenv.ENV_TEMPLATE = old_env, old_tpl
+
+
 test_lldap_bootstrap()
 test_password_incident_guards()
+test_env_quoting()
 print(f"\n{'FAILURES: ' + ', '.join(FAILS) if FAILS else 'ALL PASS'}")
 sys.exit(1 if FAILS else 0)

@@ -28,15 +28,21 @@ def parse_env(path=None):
         if "=" not in line:
             sys.exit(f"malformed .env line (no '='): {line!r}")
         k, v = line.split("=", 1)
+        # tolerate both quoted and bare values
+        if len(v) > 1 and v.startswith("'") and v.endswith("'"):
+            v = v[1:-1]
         out[k] = v
     return out
 
 
 def set_kv(key, value, path=None):
     """Idempotent: only writes if key missing or empty. path=None resolves the
-    CURRENT module ENV at call time (tests rebind lenv.ENV)."""
+    CURRENT module ENV at call time (tests rebind lenv.ENV).
+    Values are written single-quoted (no interpolation; safe for $, =, /, +).
+    parse_env strips quotes on read."""
     if path is None:
         path = globals()["ENV"]
+    value = f"'{value}'" if not (value.startswith("'") and value.endswith("'") and len(value) > 1) else value
     lines = path.read_text().splitlines()
     for i, line in enumerate(lines):
         if line.split("=", 1)[0] == key:
@@ -56,10 +62,11 @@ def has_secret(key, env=None):
 
 def render_env():
     """Render .env from .env.j2: existing values win, missing keys get '' (or a
-    generated value when the caller pre-seeded one into `values`)."""
+    generated value when the caller pre-seeded one into `values`).
+    Every rendered value is written single-quoted (see set_kv)."""
     if not ENV_TEMPLATE.exists():
         sys.exit(f"missing {ENV_TEMPLATE} - broken checkout")
-    values = parse_env() if ENV.exists() else {}
+    values = {k: f"'{v}'" for k, v in parse_env().items()} if ENV.exists() else {}
     from .xproc import render
     render(ENV_TEMPLATE, ENV, values, mode=0o600)
 

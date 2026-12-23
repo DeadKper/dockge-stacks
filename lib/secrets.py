@@ -34,7 +34,7 @@ def gen_secrets():
         salt = _rand(["openssl", "rand", "-base64", "16"])
         h = run([argon2, salt, "-e", "-id", "-k", "65540", "-t", "3", "-p", "4"],
                 input=vw_pw, capture_output=True, text=True).stdout.strip()
-        set_kv("VAULTWARDEN_ADMIN_TOKEN", h.replace("$", "$$"))
+        set_kv("VAULTWARDEN_ADMIN_TOKEN", h)
         print(f"vaultwarden admin password: {vw_pw}   (copy NOW, shown once)")
 
     if not has_secret("LLDAP_JWT_SECRET", env):
