@@ -21,7 +21,7 @@ sys.path.insert(0, str(STACKS))
 
 from lib import dockerx, upprep  # noqa: E402
 from lib.env import (ENV, ensure_env_file, guard_lost_values, has_secret,  # noqa: E402
-                     link_envs, parse_env, render_env)
+                     link_envs, parse_env, render_env, set_kv)
 from lib.net import port_open  # noqa: E402
 from lib.secrets import gen_secrets  # noqa: E402
 from lib.xproc import run  # noqa: E402
@@ -138,7 +138,8 @@ def cmd_up(names, recreate, no_docker=False):
             else:
                 compose(d, "up", "-d", "--remove-orphans")
             if boot:
-                boot.ensure(env, compose_up=lambda d=d: compose(d, "up", "-d"))
+                boot.ensure(env, compose_up=lambda d=d: compose(d, "up", "-d"),
+                            set_kv=set_kv)
         except RuntimeError as e:
             print(f"WARN: {e}", file=sys.stderr)  # up WARNs keep exit 0
             if boot and hasattr(boot, "ensure"):

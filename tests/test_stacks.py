@@ -104,7 +104,11 @@ def test_templates():
     lstu = (repo / "lstu" / "lstu.conf.j2").read_text()
     check("j2 base_dn", "{{ base_dn }}" in j2)
     check("j2 bind_pw", "{{ bind_pw }}" in j2)
-    check("j2 groups", "{{ admin_group }}" in j2 and "(objectClass=*)" in j2)
+    # Kanidm-era contract: class=account filter, bind_user (free-form name),
+    # memberof admin filter, SkipSslVerify (self-signed LDAPS)
+    check("j2 groups", "{{ bind_user }}" in j2 and "(class=account)" in j2
+          and "SkipSslVerify>true" in j2)
+    check("j2 bind_pw", "{{ bind_pw }}" in j2)
     check("lstu secrets", "{{ secret1 }}" in lstu and "{{ secret2 }}" in lstu)
     check("lstu ldap gate", "ldap =>" in lstu and "{{ svc_password }}" in lstu
           and "{{ apps_admin_group }}" in lstu)
