@@ -73,7 +73,6 @@ def jellyfin_ldap(env):
             "base_dn": env["LLDAP_BASE_DN"],
             "bind_pw": env["LLDAP_ADMIN_PASSWORD"],
             "admin_group": env["LLDAP_APPS_ADMIN_GROUP"],
-            "search_group": env["JELLYFIN_LDAP_SEARCH_GROUP"],
         })
         try:
             os.chown(xml, 2000, 2000)

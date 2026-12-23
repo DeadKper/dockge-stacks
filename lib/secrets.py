@@ -11,7 +11,6 @@ from .xproc import run
 DEFAULTS = {
     "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
     "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
-    "JELLYFIN_LDAP_SEARCH_GROUP": "lldap_apps",
 }
 
 
