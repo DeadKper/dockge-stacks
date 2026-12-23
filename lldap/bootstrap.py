@@ -138,14 +138,14 @@ def _sync_admin_password(env):
     ok = None
     last = ""
     for auth in candidates:
+        # args must be expanded INSIDE the container shell: host-side "$AP" in
+        # exec argv is expanded on the HOST where AP is unset (empty) → 401
         r = stacks.run(["docker", "exec",
-                        "-e", f"LLDAP_ADMIN_PASSWORD={auth}",
-                        "-e", f"LLDAP_USER_PASSWORD={pw}",
-                        "lldap", "/app/lldap_set_password",
-                        "--base-url", "http://localhost:17170",
-                        "--admin-password", auth,
-                        "--username", "admin",
-                        "--password", pw],
+                        "-e", f"AP={auth}",
+                        "-e", f"NP={pw}",
+                        "lldap", "sh", "-c",
+                        "/app/lldap_set_password --base-url http://localhost:17170 "
+                        "--admin-password \"$AP\" --username admin --password \"$NP\""],
                        capture_output=True, text=True)
         if r.returncode == 0:
             ok = auth
