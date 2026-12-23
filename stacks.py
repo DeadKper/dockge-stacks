@@ -136,8 +136,7 @@ def cmd_up(names, recreate, no_docker=False):
             else:
                 compose(d, "up", "-d", "--remove-orphans")
             if boot:
-                boot.ensure(env, compose_up=lambda d=d: compose(d, "up", "-d"),
-                            set_kv=set_kv)
+                boot.ensure(env, compose_up=lambda d=d: compose(d, "up", "-d"))
         except RuntimeError as e:
             print(f"WARN: {e}", file=sys.stderr)  # up WARNs keep exit 0
             if boot and hasattr(boot, "ensure"):
