@@ -1,0 +1,57 @@
+"""Generated secrets + non-secret defaults (print-once policy)."""
+import shutil
+import subprocess
+import sys
+
+from .env import ENV, has_secret, parse_env, set_kv
+from .xproc import run
+
+# non-secret defaults: live in .env.j2 as {{ KEY }} placeholders, rendered by
+# render_env; set_kv here only covers pre-template .env files.
+DEFAULTS = {
+    "LLDAP_BASE_DN": "dc=deadkper,dc=com",
+    "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
+    "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
+    "JELLYFIN_LDAP_SEARCH_GROUP": "lldap_apps",
+}
+
+
+def _rand(args, **kw):
+    return run(args, capture_output=True, text=True, **kw).stdout.strip()
+
+
+def gen_secrets():
+    """Fill generateable keys that are missing/empty. NEVER overwrites an
+    existing non-empty value (the password-incident rule)."""
+    env = parse_env()
+
+    if not has_secret("VAULTWARDEN_ADMIN_TOKEN", env):
+        argon2 = shutil.which("argon2")
+        if not argon2:
+            run(["apt-get", "install", "-y", "-qq", "argon2"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            argon2 = shutil.which("argon2")
+        vw_pw = _rand(["openssl", "rand", "-base64", "24"])
+        salt = _rand(["openssl", "rand", "-base64", "16"])
+        h = run([argon2, salt, "-e", "-id", "-k", "65540", "-t", "3", "-p", "4"],
+                input=vw_pw, capture_output=True, text=True).stdout.strip()
+        set_kv("VAULTWARDEN_ADMIN_TOKEN", h.replace("$", "$$"))
+        print(f"vaultwarden admin password: {vw_pw}   (copy NOW, shown once)")
+
+    if not has_secret("LLDAP_JWT_SECRET", env):
+        set_kv("LLDAP_JWT_SECRET", _rand(["openssl", "rand", "-hex", "32"]))
+
+    if not has_secret("LLDAP_ADMIN_PASSWORD", env):
+        pw = _rand(["openssl", "rand", "-base64", "24"])
+        set_kv("LLDAP_ADMIN_PASSWORD", pw)
+        print(f"lldap admin (bind) password: {pw}   (copy NOW, shown once)")
+
+    if not has_secret("LLDAP_SERVICE_ACCOUNT_PASSWORD", env):
+        pw = _rand(["openssl", "rand", "-base64", "24"])
+        set_kv("LLDAP_SERVICE_ACCOUNT_PASSWORD", pw)
+        print(f"lldap svc-apps password: {pw}   (copy NOW, shown once)")
+
+    for k, v in DEFAULTS.items():
+        set_kv(k, v)
+    if not ENV.exists():
+        sys.exit("gen_secrets before .env exists - call ensure_env_file first")
