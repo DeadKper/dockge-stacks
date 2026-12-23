@@ -1,4 +1,4 @@
-# Homelab stacks (UpCloud San Jose, Debian 12/13 + Docker + Dockge)
+# Homelab stacks (netcup VPS, Debian 12/13 + Docker + Dockge)
 
 ## Usage
 Copy each folder into `/opt/stacks/`. Run `init.sh` on a fresh server (installs
@@ -83,13 +83,13 @@ cd exitnodes && docker compose up -d
 ### jellyfin  (replaces "plex or something similar")
 Media server for streaming your movies/photos over the VPN. Internal only; access via
 Tailscale at http://homelab:8096 . Add storage volumes when you know where media lives
-(an UpCloud Volume mounted at /srv/media is the lazy path).
+(a provider Volume mounted at /srv/media is the lazy path).
 
 ## Backups (restic, host-level, not a stack)
 
 Install: `apt install restic` + `rclone`. Nightly:
   restic -r rclone:b2:deadkper-backups backup /srv --exclude=*.lock
-Keep a second copy on an UpCloud Object Storage bucket. Vaultwarden DB: use
+Keep a second copy on object storage (rclone remote). Vaultwarden DB: use
 `sqlite3 .backup` (see vaultwarden stack's backup hook) — never cp a live DB.
 
 ## Updates
