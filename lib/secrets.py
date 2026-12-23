@@ -9,6 +9,7 @@ from .xproc import run
 # non-secret defaults: live in .env.j2 as {{ KEY }} placeholders, rendered by
 # render_env; set_kv here only covers pre-template .env files.
 DEFAULTS = {
+    "TOP_LEVEL_DOMAIN": "deadkper.com",
     "LLDAP_BASE_DN": "dc=deadkper,dc=com",
     "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
     "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",

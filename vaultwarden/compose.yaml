@@ -4,7 +4,7 @@ services:
     container_name: vaultwarden
     restart: unless-stopped
     environment:
-      - DOMAIN=https://vault.deadkper.com
+      - DOMAIN=https://vault.${TOP_LEVEL_DOMAIN}
       # generate: docker run --rm -it vaultwarden/server /vaultwarden hash
       - ADMIN_TOKEN=${ADMIN_TOKEN}
     volumes:
