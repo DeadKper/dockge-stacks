@@ -132,7 +132,7 @@ def test_lldap_bootstrap():
     lboot = __import__("bootstrap")  # dynamic: static analysis can't resolve dir-relative
     mod = lboot
 
-    env = {"ADMIN_USER": "missael", "ADMIN_PASSWORD": "x",
+    env = {"ADMIN_USER": "admin", "ADMIN_PASSWORD": "x",
            "LLDAP_ADMIN_PASSWORD": "bindpw", "LLDAP_BASE_DN": "dc=d,dc=com",
            "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
            "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
@@ -145,7 +145,7 @@ def test_lldap_bootstrap():
     check("lldap boot: port closed -> False", mod.is_bootstrapped(env) is False)
 
     # mock: svc-apps + all groups exist, human admin exists -> True
-    existing = {"(uid=svc-apps)": "uid=svc-apps,ou=people", "(uid=missael)": "uid=missael,ou=people",
+    existing = {"(uid=svc-apps)": "uid=svc-apps,ou=people", "(uid=admin)": "uid=admin,ou=people",
                 "(cn=lldap_apps_admin)": "cn=lldap_apps_admin,ou=groups",
                 "(cn=lldap_strict_readonly)": "cn=lldap_strict_readonly,ou=groups",
                 "(cn=lldap_apps)": "cn=lldap_apps,ou=groups"}
@@ -199,7 +199,7 @@ def test_password_incident_guards(mod=None):
         (groups_dir / "group.json.j2").write_text("{{ g | tojson }}")
         (users_dir / "user.json.j2").write_text("{{ u | tojson }}")
 
-        env = {"ADMIN_USER": "missael", "ADMIN_PASSWORD": "human-pw",
+        env = {"ADMIN_USER": "admin", "ADMIN_PASSWORD": "human-pw",
                "LLDAP_ADMIN_PASSWORD": "bindpw",
                "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
                "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
@@ -211,10 +211,10 @@ def test_password_incident_guards(mod=None):
         mod.USER_TEMPLATE = users_dir / "user.json.j2"
         import lib.net as lnet
         lnet.port_open = lambda *a, **k: True  # simulate live lldap
-        existing = {"(uid=missael)": "uid=missael,", "(uid=svc-apps)": "uid=svc-apps,"}
+        existing = {"(uid=admin)": "uid=admin,", "(uid=svc-apps)": "uid=svc-apps,"}
         mod.ldap_search = lambda q, env=None: existing.get(q.strip("()") and q, "")
         mod._render_configs(env)
-        mj = _json.loads((users_dir / "user-missael.json").read_text())
+        mj = _json.loads((users_dir / "user-admin.json").read_text())
         sj = _json.loads((users_dir / "user-svc-apps.json").read_text())
         check("password guard: existing user has NO password field",
               "password" not in mj and "password" not in sj)
@@ -222,7 +222,7 @@ def test_password_incident_guards(mod=None):
         # new user (not in LDAP): password present
         existing.clear()
         mod._render_configs(env)
-        mj = _json.loads((users_dir / "user-missael.json").read_text())
+        mj = _json.loads((users_dir / "user-admin.json").read_text())
         sj = _json.loads((users_dir / "user-svc-apps.json").read_text())
         check("password guard: new user KEEPS password",
               mj.get("password") == "human-pw" and sj.get("password") == "svc-pw")
