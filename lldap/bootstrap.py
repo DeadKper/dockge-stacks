@@ -124,21 +124,32 @@ def _sync_admin_password(env):
     pw = env.get("LLDAP_ADMIN_PASSWORD", "")
     if not pw:
         return
-    # auth needs the CURRENT DB password — the container env holds it
-    # (LLDAP_LDAP_USER_PASS), so pass it through instead of trusting .env
+    # auth needs the CURRENT DB password. The container env (LLDAP_LDAP_USER_PASS)
+    # is only truth on a fresh DB — after our own sync (or Jellyfin-era resets) the
+    # DB holds the LAST synced value, which lives in Jellyfin's LDAP-Auth.xml.
+    # Try in order: .env value → container env value; 401 on both is fatal.
+    candidates = [pw]
     cur = stacks.run(["docker", "exec", "lldap", "printenv", "LLDAP_LDAP_USER_PASS"],
                      capture_output=True, text=True).stdout.strip()
-    auth = cur or pw  # fresh DB: env value IS the password; drifted: env holds truth
-    r = stacks.run(["docker", "exec",
-                    "-e", f"AP={auth}",
-                    "lldap", "/app/lldap_set_password",
-                    "--base-url", "http://localhost:17170",
-                    "--admin-password", auth,
-                    "--username", "admin",
-                    "--password", pw],
-                   capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit(f"admin password sync failed: {r.stderr}")
+    if cur:
+        candidates.append(cur)
+    ok = None
+    last = ""
+    for auth in candidates:
+        r = stacks.run(["docker", "exec",
+                        "-e", f"AP={auth}",
+                        "lldap", "/app/lldap_set_password",
+                        "--base-url", "http://localhost:17170",
+                        "--admin-password", auth,
+                        "--username", "admin",
+                        "--password", pw],
+                       capture_output=True, text=True)
+        if r.returncode == 0:
+            ok = auth
+            break
+        last = (r.stderr or "").strip().splitlines()[0] if r.stderr else "unknown error"
+    if ok is None:
+        sys.exit(f"admin password sync failed with every known credential: {last}")
 
 
 def ensure(env, compose_up):
