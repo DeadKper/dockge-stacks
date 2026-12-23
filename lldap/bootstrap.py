@@ -128,6 +128,8 @@ def _sync_admin_password(env):
     # is only truth on a fresh DB — after our own sync (or Jellyfin-era resets) the
     # DB holds the LAST synced value, which lives in Jellyfin's LDAP-Auth.xml.
     # Try in order: .env value → container env value; 401 on both is fatal.
+    # ponytail: values travel as container env (docker exec -e) — host-side "$VAR"
+    # expansion in the exec argv has no value (empty string), the known 401 trap
     candidates = [pw]
     cur = stacks.run(["docker", "exec", "lldap", "printenv", "LLDAP_LDAP_USER_PASS"],
                      capture_output=True, text=True).stdout.strip()
@@ -137,7 +139,8 @@ def _sync_admin_password(env):
     last = ""
     for auth in candidates:
         r = stacks.run(["docker", "exec",
-                        "-e", f"AP={auth}",
+                        "-e", f"LLDAP_ADMIN_PASSWORD={auth}",
+                        "-e", f"LLDAP_USER_PASSWORD={pw}",
                         "lldap", "/app/lldap_set_password",
                         "--base-url", "http://localhost:17170",
                         "--admin-password", auth,
