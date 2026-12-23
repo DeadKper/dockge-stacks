@@ -12,6 +12,9 @@ services:
       - "127.0.0.1:3890:3890"
     volumes:
       - /srv/lldap/data:/data
+      # upstream bootstrap.sh reads user/group configs from here at start;
+      # bootstrap.py also execs the script post-up for idempotent re-runs
+      - ./bootstrap:/bootstrap
     environment:
       - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET}
       - LLDAP_LDAP_USER_PASS=${LLDAP_ADMIN_PASSWORD}

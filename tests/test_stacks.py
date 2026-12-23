@@ -115,5 +115,66 @@ if __name__ == "__main__":
     test_render()
     test_stack_dirs()
     test_templates()
-    print(f"\n{'FAILURES: ' + ', '.join(FAILS) if FAILS else 'ALL PASS'}")
-    sys.exit(1 if FAILS else 0)
+
+
+# --- lldap bootstrap: contract tests (mocked LDAP seam) ---
+
+def test_lldap_bootstrap():
+    spec_ok = True
+    here = Path(__file__).resolve().parent.parent / "lldap"
+    sys.path.insert(0, str(here))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("lldap_bootstrap", here / "bootstrap.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    env = {"ADMIN_USER": "missael", "ADMIN_PASSWORD": "x",
+           "LLDAP_ADMIN_PASSWORD": "bindpw", "LLDAP_BASE_DN": "dc=d,dc=com",
+           "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
+           "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
+           "LLDAP_SERVICE_ACCOUNT_PASSWORD": "svc"}
+
+    # is_bootstrapped False when port closed
+    mod.port_open = lambda *a, **k: False
+    check("lldap boot: port closed -> False", mod.is_bootstrapped(env) is False)
+
+    # mock: svc-apps + all groups exist, human admin exists -> True
+    existing = {"(uid=svc-apps)": "uid=svc-apps,ou=people", "(uid=missael)": "uid=missael,ou=people",
+                "(cn=lldap_apps_admin)": "cn=lldap_apps_admin,ou=groups",
+                "(cn=lldap_strict_readonly)": "cn=lldap_strict_readonly,ou=groups",
+                "(cn=lldap_apps)": "cn=lldap_apps,ou=groups"}
+    mod.ldap_search = lambda q: existing.get(q.strip("()") and q, "")
+    mod.port_open = lambda *a, **k: True
+    check("lldap boot: all present -> True", mod.is_bootstrapped(env) is True)
+
+    # partial: group missing -> False (self-heal signal)
+    del existing["(cn=lldap_apps)"]
+    check("lldap boot: group missing -> False", mod.is_bootstrapped(env) is False)
+    existing["(cn=lldap_apps)"] = "cn=lldap_apps,ou=groups"  # restore for later asserts
+
+    # render: templates produce valid JSON with env data
+    import tempfile, json as _json
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        gt, ut = tdir / "g.j2", tdir / "u.j2"
+        gt.write_text("{{ groups | tojson(indent=2) }}\n")
+        ut.write_text("{{ users | tojson(indent=2) }}\n")
+        go, uo = tdir / "g.json", tdir / "u.json"
+        stacks.render(gt, go, {"groups": [{"name": g} for g in
+                       (env["LLDAP_APPS_ADMIN_GROUP"], env["LLDAP_SERVICE_ACCOUNT_GROUPS"], "lldap_apps")]})
+        stacks.render(ut, uo, {"users": [{"id": "svc-apps", "email": "s@x", "displayName": "S",
+                       "password": env["LLDAP_SERVICE_ACCOUNT_PASSWORD"], "groups": [env["LLDAP_SERVICE_ACCOUNT_GROUPS"]]}]})
+        gj, uj = _json.loads(go.read_text()), _json.loads(uo.read_text())
+        check("lldap boot: groups.json valid + env-derived",
+              [g["name"] for g in gj] == ["lldap_apps_admin", "lldap_strict_readonly", "lldap_apps"])
+        check("lldap boot: users.json svc-apps + group",
+              uj[0]["id"] == "svc-apps" and uj[0]["groups"] == ["lldap_strict_readonly"])
+
+    # empty ADMIN_USER -> human admin not required
+    env2 = dict(env, ADMIN_USER="")
+    check("lldap boot: empty ADMIN_USER -> still True (admin not required)",
+          mod.is_bootstrapped(env2) is True)
+
+test_lldap_bootstrap()
+print(f"\n{'FAILURES: ' + ', '.join(FAILS) if FAILS else 'ALL PASS'}")
+sys.exit(1 if FAILS else 0)
