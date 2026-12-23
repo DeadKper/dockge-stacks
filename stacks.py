@@ -246,8 +246,7 @@ def gen_compose(d):
 
 
 def status():
-    run(["docker", "ps", "--format",
-         "table {{.Names}}\t{{.Status}}\t{{.Ports}}"])
+    run(["docker", "compose", "ls"])
 
 
 def cmd_up(names, recreate, no_docker=False):
