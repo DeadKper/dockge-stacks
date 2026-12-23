@@ -15,7 +15,7 @@ import sys
 
 TOOLS = ["docker", "run", "--rm", "--network", "host",
          "kanidm/tools:latest", "kanidm"]
-SERVER = ["docker", "exec", "kanidm", "kanidm"]
+SERVER = ["docker", "exec", "kanidm", "/sbin/kanidmd", "recover-account"]
 
 
 def _run(cmd, capture=True):
@@ -46,7 +46,7 @@ def ensure_admin_password(env, set_kv):
     (env.py's set_kv already enforces that invariant)."""
     if env.get("KANIDM_ADMIN_PASSWORD"):
         return env
-    out = _run(SERVER + ["recover-account", "admin"])
+    out = _run(SERVER + ["admin"])
     pw = None
     for line in out.splitlines():
         if "new_password" in line and '"' in line:
