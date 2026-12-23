@@ -1,7 +1,6 @@
 #!/bin/bash
-# UpCloud initialization script (bash). Paste into Server → Advanced → Initialization.
-# Idempotent: safe to re-run on an already-initialized server.
-# Assumes Ubuntu latest image, SSH keys added via panel.
+# General Debian VPS initialization script. Idempotent: safe to re-run on an
+# already-initialized server. Assumes SSH keys added via provider panel.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -95,7 +94,7 @@ net.ipv6.conf.default.disable_ipv6 = 0
 EOF
 sysctl --system
 
-# netplan: multi-NIC UpCloud images add a second default route via a private
+# netplan: multi-NIC images (e.g. UpCloud) add a second default route via a private
 # NIC; keep only eth0's, and pin the metadata service to its private link.
 # Guard on eth3 existing: bare Debian (Anexia etc.) has single NIC and often
 # no netplan at all.
@@ -123,7 +122,7 @@ fi
 cat > /opt/backups/restic-backup.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
-export RESTIC_REPOSITORY="rclone:upcloud-obs:deadkper-backups"
+export RESTIC_REPOSITORY="rclone:b2:deadkper-backups"
 export RESTIC_PASSWORD_FILE="/opt/backups/.restic-pass"
 restic backup /srv
 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
