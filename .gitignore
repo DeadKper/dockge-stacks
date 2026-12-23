@@ -2,3 +2,6 @@ __pycache__/
 exitnodes/compose.yaml
 .env
 .env.bkp-*
+# generated live configs (rendered from *.j2, hold real values)
+lstu/lstu.conf
+lstu/lstu.conf.bak.*
