@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -84,6 +85,33 @@ def set_kv(key, value, path=ENV):
 def has_secret(key, env=None):
     env = env or parse_env()
     return bool(env.get(key))
+
+
+# --- env update: reconcile .env with .env.example + generators ---
+
+def cmd_env_update():
+    """Refresh .env: back it up, ensure every .env.example key exists, generate
+    values for new generateable keys. Existing values (even empty) are kept."""
+    env = parse_env()
+    bkp = ENV.with_name(f".env.bkp-{time.strftime('%Y%m%d-%H%M%S')}")
+    try:
+        shutil.copy(ENV, bkp)
+        bkp.chmod(0o600)
+    except OSError as e:
+        sys.exit(f"cannot back up {ENV}: {e}")
+    print(f"backup: {bkp}")
+    example_keys = [ln.split("=", 1)[0] for ln in ENV_EXAMPLE.read_text().splitlines()
+                    if ln.strip() and not ln.strip().startswith("#") and "=" in ln]
+    missing = [k for k in example_keys if not has_secret(k, env)]
+    if missing:
+        print("missing keys: " + ", ".join(missing))
+    gen_secrets()  # fills what it can (also non-example group defaults)
+    env = parse_env()
+    for k in missing:
+        if has_secret(k, env):
+            print(f"generated: {k}")
+        else:
+            print(f"TODO: {k} still empty — fill manually (see .env.example comments)")
 
 
 # --- generated secrets (print-once: plaintext stored nowhere else) ---
@@ -288,8 +316,8 @@ USAGE = __doc__.splitlines()[0] if __doc__ else "bootstrap and driver for /opt/s
 
 def main():
     ap = argparse.ArgumentParser(prog="stacks", description=USAGE)
-    ap.add_argument("cmd", choices=["up", "down"], nargs="?", default=None,
-                    help="bring stacks up or down (default: required unless --status)")
+    ap.add_argument("cmd", choices=["up", "down", "env"], nargs="?", default=None,
+                    help="bring stacks up/down, or env update (default: required unless --status)")
     ap.add_argument("stacks", nargs="*", help="stack name(s); none = all")
     ap.add_argument("-d", "--detach", action="store_true",
                     help="accepted for docker compose muscle memory; up is already detached")
@@ -305,9 +333,11 @@ def main():
         status()
         return
     if not a.cmd:
-        ap.error("nothing to do: give a command (up/down) or --status")
-    if a.status:
-        status()
+        ap.error("nothing to do: give a command (up/down/env) or --status")
+    if a.cmd == "env":
+        if a.stacks or a.recreate:
+            ap.error("env takes no further arguments (usage: stacks env update)")
+        cmd_env_update()
         return
     if a.cmd == "up":
         if a.recreate and not a.stacks:
