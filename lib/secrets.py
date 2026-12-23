@@ -51,20 +51,21 @@ def gen_secrets():
         set_kv("LLDAP_SERVICE_ACCOUNT_PASSWORD", pw)
         print(f"lldap svc-apps password: {pw}   (copy NOW, shown once)")
 
-    for k in ("AUTHELIA_SESSION_SECRET", "AUTHELIA_OIDC_HMAC_SECRET",
-              "AUTHELIA_STORAGE_KEY", "OIDC_JELLYFIN_CLIENT_SECRET",
-              "AUTHELIA_JWT_SECRET"):
-        if not has_secret(k, env):
-            set_kv(k, _rand(["openssl", "rand", "-hex", "32"]))
-
-    if not has_secret("AUTHELIA_RSA_KEY_FILE", env):
-        base = os.environ.get("AUTHELIA_JWKS_DIR", "/srv/authelia/jwks")
-        keyp = Path(base) / "rsa.256.pem"
-        if not keyp.exists():
-            keyp.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(["openssl", "genrsa", "-out", str(keyp), "2048"], check=True)
-            keyp.chmod(0o600)
-        set_kv("AUTHELIA_RSA_KEY_FILE", str(keyp))
+    # kanidm TLS pair (self-signed; kanidm has no auto-gen, certs are mandatory).
+    # Only valid for the cloudflared tunnel hop (noTLSVerify on the route).
+    keyp = Path("/srv/kanidm/data/tls/key.pem")
+    chainp = Path("/srv/kanidm/data/tls/chain.pem")
+    if not keyp.exists():
+        keyp.parent.mkdir(parents=True, exist_ok=True)
+        tld = parse_env().get("TOP_LEVEL_DOMAIN", "")
+        cn = f"auth.{tld}" if tld else "kanidm"
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+             "-keyout", str(keyp), "-out", str(chainp), "-days", "3650",
+             "-subj", f"/CN={cn}", "-addext", f"subjectAltName=DNS:{cn}"],
+            check=True, stdout=subprocess.DEVNULL)
+        keyp.chmod(0o600)
+        chainp.chmod(0o644)
 
     if not has_secret("JELLYFIN_PUBLIC_HOST", env):
         tld = parse_env().get("TOP_LEVEL_DOMAIN", "")

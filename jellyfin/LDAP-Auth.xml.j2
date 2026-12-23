@@ -1,26 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Kanidm LDAPS integration. Kanidm LDAP = LDAPS-only (no plain 389, no
+     StartTLS), self-signed server cert -> SkipSslVerify true. Published
+     127.0.0.1:6360 (host) -> 636 (container). Bind DN is free-form in Kanidm
+     (key is ignored): name=X works. Service account for Jellyfin bind must be
+     created in Kanidm UI; until then idm_admin bootstrap account works. -->
 <PluginConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <LdapUsers />
   <LdapServer>127.0.0.1</LdapServer>
-  <LdapPort>3890</LdapPort>
-  <UseSsl>false</UseSsl>
+  <LdapPort>6360</LdapPort>
+  <UseSsl>true</UseSsl>
   <UseStartTls>false</UseStartTls>
-  <SkipSslVerify>false</SkipSslVerify>
-  <LdapBindUser>uid=admin,ou=people,{{ base_dn }}</LdapBindUser>
+  <SkipSslVerify>true</SkipSslVerify>
+  <LdapBindUser>{{ bind_user }}</LdapBindUser>
   <LdapBindPassword>{{ bind_pw }}</LdapBindPassword>
   <LdapBaseDn>{{ base_dn }}</LdapBaseDn>
-  <LdapSearchFilter>(objectClass=*)</LdapSearchFilter>
+  <LdapSearchFilter>(class=account)</LdapSearchFilter>
   <LdapAdminBaseDn />
-  <LdapAdminFilter>(memberOf=cn={{ admin_group }},ou=groups,{{ base_dn }})</LdapAdminFilter>
+  <LdapAdminFilter>(memberof={{ admin_group }})</LdapAdminFilter>
   <EnableLdapAdminFilterMemberUid>false</EnableLdapAdminFilterMemberUid>
-  <LdapSearchAttributes>uid, cn, mail, displayName</LdapSearchAttributes>
+  <LdapSearchAttributes>uid, cn, mail, displayname</LdapSearchAttributes>
   <LdapClientCertPath />
   <LdapClientKeyPath />
   <LdapRootCaPath />
   <CreateUsersFromLdap>true</CreateUsersFromLdap>
   <AllowPassChange>false</AllowPassChange>
-  <LdapUidAttribute>uid</LdapUidAttribute>
-  <LdapUsernameAttribute>uid</LdapUsernameAttribute>
+  <LdapUidAttribute>name</LdapUidAttribute>
+  <LdapUsernameAttribute>name</LdapUsernameAttribute>
   <LdapPasswordAttribute>userPassword</LdapPasswordAttribute>
   <EnableLdapProfileImageSync>false</EnableLdapProfileImageSync>
   <RemoveImagesNotInLdap>false</RemoveImagesNotInLdap>

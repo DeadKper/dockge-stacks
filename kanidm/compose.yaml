@@ -1,0 +1,28 @@
+services:
+  kanidm:
+    image: kanidm/server:latest
+    container_name: kanidm
+    restart: unless-stopped
+    # loopback publish only: cloudflared (host systemd service) reaches the
+    # portal via https://localhost:9091 (tunnel route already switched to
+    # HTTPS by user). Kanidm is HTTPS-only with mandatory operator-provided
+    # certs — secrets.py generates a self-signed pair into /srv/kanidm/data/tls
+    # on first run; the tunnel route for auth.${TOP_LEVEL_DOMAIN} needs
+    # noTLSVerify (public side still gets the CF edge cert).
+    # LDAP listener is LDAPS-only (docs: ldapbindaddress "requires TLS
+    # certificates") — published on 6360 so host-networked clients (jellyfin)
+    # bind 127.0.0.1:6360 with SSL; plain-389 does not exist in Kanidm.
+    ports:
+      - "127.0.0.1:9091:8443"
+      - "127.0.0.1:6360:636"
+    volumes:
+      - /srv/kanidm/data:/data
+    environment:
+      - KANIDM_DOMAIN=auth.${TOP_LEVEL_DOMAIN}
+      - KANIDM_ORIGIN=https://auth.${TOP_LEVEL_DOMAIN}
+      - KANIDM_TLS_KEY=/data/tls/key.pem
+      - KANIDM_TLS_CHAIN=/data/tls/chain.pem
+      - KANIDM_LDAPBINDADDRESS=0.0.0.0:636
+      - KANIDM_BINDADDRESS=0.0.0.0:8443
+    # no secret mounts: admin bootstrap is `kanidmd recover-account admin`
+    # / `... idm_admin` (prints a random password once) — not env-configurable.
