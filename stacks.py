@@ -289,7 +289,8 @@ USAGE = __doc__.splitlines()[0] if __doc__ else "bootstrap and driver for /opt/s
 
 def main():
     ap = argparse.ArgumentParser(prog="stacks", description=USAGE)
-    ap.add_argument("cmd", choices=["up", "down"], help="bring stacks up or down")
+    ap.add_argument("cmd", choices=["up", "down"], nargs="?", default=None,
+                    help="bring stacks up or down (default: required unless --status)")
     ap.add_argument("stacks", nargs="*", help="stack name(s); none = all")
     ap.add_argument("-d", "--detach", action="store_true",
                     help="accepted for docker compose muscle memory; up is already detached")
@@ -301,6 +302,11 @@ def main():
     a = ap.parse_args()
 
     ensure_env_file()
+    if a.status:
+        status()
+        return
+    if not a.cmd:
+        ap.error("nothing to do: give a command (up/down) or --status")
     if a.status:
         status()
         return
