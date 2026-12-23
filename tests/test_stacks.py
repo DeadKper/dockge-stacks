@@ -60,7 +60,7 @@ def test_set_kv():
 def test_render():
     repo = Path(stacks.STACKS)
     values = {"base_dn": "dc=test,dc=org", "bind_pw": "pw&|special",
-              "admin_group": "g_admin", "search_group": "g_search"}
+              "admin_group": "g_admin"}
     out = Path(tempfile.mkdtemp()) / "LDAP-Auth.xml"
     render(repo / "jellyfin" / "LDAP-Auth.xml.j2", out, values)
     xml = out.read_text()
@@ -104,7 +104,7 @@ def test_templates():
     lstu = (repo / "lstu" / "lstu.conf.j2").read_text()
     check("j2 base_dn", "{{ base_dn }}" in j2)
     check("j2 bind_pw", "{{ bind_pw }}" in j2)
-    check("j2 groups", "{{ admin_group }}" in j2 and "{{ search_group }}" in j2)
+    check("j2 groups", "{{ admin_group }}" in j2 and "(objectClass=*)" in j2)
     check("lstu secrets", "{{ secret1 }}" in lstu and "{{ secret2 }}" in lstu)
     check("lstu ldap gate", "ldap =>" in lstu and "{{ svc_password }}" in lstu
           and "{{ apps_admin_group }}" in lstu)

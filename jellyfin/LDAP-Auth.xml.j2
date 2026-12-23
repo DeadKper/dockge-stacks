@@ -9,7 +9,7 @@
   <LdapBindUser>uid=admin,ou=people,{{ base_dn }}</LdapBindUser>
   <LdapBindPassword>{{ bind_pw }}</LdapBindPassword>
   <LdapBaseDn>{{ base_dn }}</LdapBaseDn>
-  <LdapSearchFilter>(memberOf=cn={{ search_group }},ou=groups,{{ base_dn }})</LdapSearchFilter>
+  <LdapSearchFilter>(objectClass=*)</LdapSearchFilter>
   <LdapAdminBaseDn />
   <LdapAdminFilter>(memberOf=cn={{ admin_group }},ou=groups,{{ base_dn }})</LdapAdminFilter>
   <EnableLdapAdminFilterMemberUid>false</EnableLdapAdminFilterMemberUid>
