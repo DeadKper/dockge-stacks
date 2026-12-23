@@ -16,7 +16,8 @@ services:
     image: henrygd/beszel-agent:latest
     container_name: beszel-agent
     restart: unless-stopped
-    network_mode: host
+    # same compose network as the hub: hub reaches beszel-agent:45876 directly,
+    # no host-network hairpin, no UFW/DOCKER-USER involvement
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
