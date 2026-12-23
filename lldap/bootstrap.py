@@ -80,6 +80,7 @@ def _render_configs(env):
     """Password-incident rule: passwords are ONLY included in configs for users
     that do NOT yet exist in the DB. bootstrap.sh applies configs wholesale, so
     a stale or wrong password field would reset a live account (bug of 2026-12-23)."""
+    e = _env(env)
     groups = [env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin"),
               env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly"),
               "lldap_apps"]
@@ -89,7 +90,7 @@ def _render_configs(env):
     if uid:
         u = {
             "id": uid,
-            "email": f"{uid}@deadkper.com",
+            "email": f"{uid}@{e.get('TOP_LEVEL_DOMAIN', 'deadkper.com')}",
             "displayName": uid,
             "password": env.get("ADMIN_PASSWORD", ""),
             "groups": [env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin")],
@@ -97,7 +98,7 @@ def _render_configs(env):
         (old_users if port_open(*LDAP_PORT) and user_exists(env, uid) else new_users).append(u)
     svc = {
         "id": "svc-apps",
-        "email": "svc-apps@deadkper.com",
+        "email": f"svc-apps@{e.get('TOP_LEVEL_DOMAIN', 'deadkper.com')}",
         "displayName": "Service Apps",
         "password": env.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
         "groups": [env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly")],

@@ -8,7 +8,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from .env import ENV
+from .env import ENV, parse_env
 from .xproc import run, render
 
 STACKS = Path(__file__).resolve().parent.parent
@@ -21,9 +21,14 @@ def lstu_conf():
     out = STACKS / "lstu" / "lstu.conf"
     if out.exists():  # secrets are created once and never stored elsewhere
         return
+    env = parse_env()
     render(STACKS / "lstu" / "lstu.conf.j2", out, {
         "secret1": run(["openssl", "rand", "-hex", "16"], capture_output=True, text=True).stdout.strip(),
         "secret2": run(["openssl", "rand", "-hex", "16"], capture_output=True, text=True).stdout.strip(),
+        "TOP_LEVEL_DOMAIN": env.get("TOP_LEVEL_DOMAIN", "deadkper.com"),
+        "ldap_base_dn": env.get("LLDAP_BASE_DN", "dc=deadkper,dc=com"),
+        "svc_password": env.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
+        "apps_admin_group": env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin"),
     })
 
 
