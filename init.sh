@@ -7,7 +7,7 @@ export DEBIAN_FRONTEND=noninteractive
 # --- packages ---
 apt-get update
 apt-get -y upgrade
-apt-get install -y git restic rclone sqlite3 ufw unattended-upgrades curl jq python3-yaml python3-jinja2
+apt-get install -y git restic rclone sqlite3 ufw fail2ban unattended-upgrades curl jq python3-yaml python3-jinja2
 
 # --- unattended security upgrades ---
 cat > /etc/apt/apt.conf.d/50unattended-upgrades <<'EOF'
@@ -80,6 +80,43 @@ ufw allow 22/tcp
 ufw allow 41641/udp comment 'tailscale/exitnode wireguard'
 ufw allow 25,465,587,143,993/tcp comment 'stalwart mail'
 ufw --force enable
+
+# Docker published ports bypass ufw INPUT via FORWARD/DOCKER chains; gate them in
+# DOCKER-USER (first user hook in the FORWARD path). Allow-list = public ports:
+# NC 11000 + stalwart mail. Anything else a stack publishes must be added here
+# or it stays unreachable from the internet.
+cat > /usr/local/sbin/docker-user-guard.sh <<'GUARDEOF'
+#!/bin/bash
+set -euo pipefail
+ALLOW_TCP="11000 25 143 465 587 993"
+iptables -N DOCKER-USER 2>/dev/null || true
+iptables -F DOCKER-USER
+for port in $ALLOW_TCP; do
+  iptables -A DOCKER-USER -p tcp --dport $port -j RETURN
+done
+iptables -A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+iptables -A DOCKER-USER -s 172.16.0.0/12 -j RETURN
+iptables -A DOCKER-USER -s 10.0.0.0/8 -j RETURN
+iptables -A DOCKER-USER -s 192.168.0.0/16 -j RETURN
+iptables -A DOCKER-USER -s 100.64.0.0/10 -j RETURN
+iptables -A DOCKER-USER -j DROP
+GUARDEOF
+chmod 700 /usr/local/sbin/docker-user-guard.sh
+/usr/local/sbin/docker-user-guard.sh
+cat > /etc/systemd/system/docker-user-guard.service <<'SVEOF'
+[Unit]
+Description=Gate Docker published ports in DOCKER-USER (ufw bypass fix)
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/docker-user-guard.sh
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+SVEOF
+systemctl daemon-reload
+systemctl enable --now docker-user-guard.service
 
 # --- ICMP: don't rate-limit echo replies (1/sec default broke latency testing) ---
 cat > /etc/sysctl.d/99-icmp.conf <<'EOF'
