@@ -1,2 +1,4 @@
 __pycache__/
 exitnodes/compose.yaml
+.env
+.env.bkp-*
