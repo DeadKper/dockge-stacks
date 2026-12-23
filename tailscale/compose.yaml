@@ -1,6 +1,6 @@
 # Tailscale on the host net — replaces wg-easy as the VPN layer.
 # One-time setup: create an auth key at https://login.tailscale.com/admin/settings/keys
-# (reusable, ephemeral off), then either put it in /opt/stacks/.env as TS_AUTHKEY
+# (reusable, ephemeral off), then either put it in /opt/stacks/.env as ${TAILSCALE_AUTHKEY:-}
 # or run `docker compose exec tailscale tailscale up --authkey=...` once.
 # Advertised as exit node + accepts the tailnet's routes (MagicDNS handles names).
 services:
@@ -14,9 +14,9 @@ services:
     devices:
       - /dev/net/tun:/dev/net/tun
     environment:
-      # TS_AUTHKEY only needed for FIRST login; after that state persists in
-      # /srv/tailscale/state and the var can stay blank (set via ${TS_AUTHKEY:-})
-      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      # ${TAILSCALE_AUTHKEY:-} only needed for FIRST login; after that state persists in
+      # /srv/tailscale/state and the var can stay blank (set via ${${TAILSCALE_AUTHKEY:-}:-})
+      - ${TAILSCALE_AUTHKEY:-}=${TS_AUTHKEY:-}
       - TS_HOSTNAME=homelab
       # no --advertise-exit-node: tailnet is device-to-device only, nothing routes
       # through the server; add flags back if a need appears (recovery: git show)

@@ -2,7 +2,7 @@
 """Generate exitnodes/compose.yaml from /opt/wireguard/TS-CC-XX-NNN.conf files.
 
 CC = country code (lowercased to the service name), XX-NNN = arbitrary index
-suffix kept verbatim. Fails hard if .env lacks TS_EXIT_AUTHKEY or no confs
+suffix kept verbatim. Fails hard if .env lacks TAILSCALE_EXIT_AUTHKEY or no confs
 match. Deterministic: same inputs -> byte-identical output.
 """
 import re
@@ -150,7 +150,7 @@ def ts(name: str, first_gluetun: str) -> dict:
         "devices": ["/dev/net/tun"],
         "env_file": ["/opt/stacks/.env"],
         "environment": {
-            "TS_AUTHKEY": "${TS_EXIT_AUTHKEY:-}",
+            "TS_AUTHKEY": "${TAILSCALE_EXIT_AUTHKEY:-}",
             "TS_HOSTNAME": name,
             "TS_EXTRA_ARGS": "--advertise-exit-node",
             "TS_STATE_DIR": "/var/lib/tailscale",
@@ -190,8 +190,8 @@ def build(confs: list[tuple[str, Path, bool]]) -> dict:
 
 def main() -> None:
     keys = load_env_keys()
-    if "TS_EXIT_AUTHKEY" not in keys:
-        fail("TS_EXIT_AUTHKEY not set in /opt/stacks/.env")
+    if "TAILSCALE_EXIT_AUTHKEY" not in keys:
+        fail("TAILSCALE_EXIT_AUTHKEY not set in /opt/stacks/.env")
     confs = collect_confs()
     confs.sort(key=lambda p: p[0])
     v6_nodes = [n for n, _, v in confs if v]
