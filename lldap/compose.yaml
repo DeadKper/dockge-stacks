@@ -18,6 +18,6 @@ services:
     environment:
       - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET}
       - LLDAP_LDAP_USER_PASS=${LLDAP_ADMIN_PASSWORD}
-      - LLDAP_LDAP_BASE_DN=${LLDAP_BASE_DN:-dc=deadkper,dc=com}
+      - LLDAP_LDAP_BASE_DN=${LLDAP_BASE_DN}
       # Web UI binds localhost-only inside the container network; fine.
       - LLDAP_HTTP_URL=https://lldap.${TOP_LEVEL_DOMAIN}

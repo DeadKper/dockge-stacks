@@ -159,7 +159,7 @@ fi
 cat > /opt/backups/restic-backup.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
-export RESTIC_REPOSITORY="rclone:b2:deadkper-backups"
+export RESTIC_REPOSITORY="rclone:b2:stacks-backups"
 export RESTIC_PASSWORD_FILE="/opt/backups/.restic-pass"
 restic backup /srv
 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
