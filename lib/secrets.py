@@ -52,9 +52,20 @@ def gen_secrets():
         print(f"lldap svc-apps password: {pw}   (copy NOW, shown once)")
 
     if not has_secret("BESZEL_AGENT_KEY", env):
-        pw = _rand(["openssl", "rand", "-hex", "32"])
-        set_kv("BESZEL_AGENT_KEY", pw)
-        print(f"beszel agent key: {pw}   (copy NOW, shown once)")
+        # agent needs the hub's PUBLIC ed25519 key; generate the pair, keep
+        # private half at /srv/beszel/id_ed25519 (hub's own data dir layout),
+        # store the pubkey string in .env (matches the hub add-system flow)
+        keyp = Path("/srv/beszel/id_ed25519")
+        keyp.parent.mkdir(parents=True, exist_ok=True)
+        if not keyp.exists():
+            run(["ssh-keygen", "-t", "ed25519", "-N", "", "-q", "-f", str(keyp)],
+                stdout=subprocess.DEVNULL)
+        pub = run(["ssh-keygen", "-y", "-f", str(keyp)],
+                  capture_output=True, text=True).stdout.strip()
+        if not pub:
+            sys.exit("beszel: could not derive public key from /srv/beszel/id_ed25519")
+        set_kv("BESZEL_AGENT_KEY", pub)
+        print(f"beszel agent key (public): {pub}")
 
     if not has_secret("JELLYFIN_PUBLIC_HOST", env):
         tld = parse_env().get("TOP_LEVEL_DOMAIN", "")
