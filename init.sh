@@ -7,7 +7,7 @@ export DEBIAN_FRONTEND=noninteractive
 # --- packages ---
 apt-get update
 apt-get -y upgrade
-apt-get install -y git restic rclone sqlite3 ufw fail2ban unattended-upgrades curl jq python3-yaml python3-jinja2
+apt-get install -y git restic rclone sqlite3 ufw fail2ban unattended-upgrades curl jq python3-yaml python3-jinja2 argon2
 
 # --- unattended security upgrades ---
 cat > /etc/apt/apt.conf.d/50unattended-upgrades <<'EOF'
