@@ -55,9 +55,11 @@ grep -q '^LLDAP_APPS_ADMIN_GROUP=' "$ENV" || echo 'LLDAP_APPS_ADMIN_GROUP=' >> "
 grep -q '^LLDAP_SERVICE_ACCOUNT_GROUPS=' "$ENV" || echo 'LLDAP_SERVICE_ACCOUNT_GROUPS=' >> "$ENV"
 set_kv LLDAP_APPS_ADMIN_GROUP "lldap_apps_admin"
 set_kv LLDAP_SERVICE_ACCOUNT_GROUPS "lldap_strict_readonly"
-set_kv LLDAP_BASE_DN "dc=deadkper,dc=com"
-set_kv JELLYFIN_LDAP_SEARCH_GROUP "lldap_apps"
 grep -q '^LLDAP_BASE_DN=' "$ENV" || echo 'LLDAP_BASE_DN=' >> "$ENV"
+# derive base DN from TOP_LEVEL_DOMAIN if empty: tld -> dc=tld,dc=tld
+_dn=$(sed -n 's/^TOP_LEVEL_DOMAIN=//p' "$ENV")
+[ -n "$_dn" ] && set_kv LLDAP_BASE_DN "dc=${_dn//./,dc=}"
+set_kv JELLYFIN_LDAP_SEARCH_GROUP "lldap_apps"
 grep -q '^JELLYFIN_LDAP_SEARCH_GROUP=' "$ENV" || echo 'JELLYFIN_LDAP_SEARCH_GROUP=' >> "$ENV"
 
 # --- env symlinks: every stack gets the central .env visible from its own dir ---

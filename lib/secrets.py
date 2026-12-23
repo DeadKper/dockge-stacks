@@ -9,8 +9,6 @@ from .xproc import run
 # non-secret defaults: live in .env.j2 as {{ KEY }} placeholders, rendered by
 # render_env; set_kv here only covers pre-template .env files.
 DEFAULTS = {
-    "TOP_LEVEL_DOMAIN": "deadkper.com",
-    "LLDAP_BASE_DN": "dc=deadkper,dc=com",
     "LLDAP_APPS_ADMIN_GROUP": "lldap_apps_admin",
     "LLDAP_SERVICE_ACCOUNT_GROUPS": "lldap_strict_readonly",
     "JELLYFIN_LDAP_SEARCH_GROUP": "lldap_apps",
@@ -54,5 +52,9 @@ def gen_secrets():
 
     for k, v in DEFAULTS.items():
         set_kv(k, v)
+    # LLDAP_BASE_DN derives from the public domain: tld -> dc=tld,dc=tld
+    tld = parse_env().get("TOP_LEVEL_DOMAIN", "")
+    if tld and not has_secret("LLDAP_BASE_DN", parse_env()):
+        set_kv("LLDAP_BASE_DN", "dc=" + tld.replace(".", ",dc="))
     if not ENV.exists():
         sys.exit("gen_secrets before .env exists - call ensure_env_file first")

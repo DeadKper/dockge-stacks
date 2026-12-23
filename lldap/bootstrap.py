@@ -40,7 +40,7 @@ def ldap_search(query, env=None):
     # lldap binary has no search subcommand; ldap-utils (host) binds as svc-apps
     # with the strict-readonly account (hostport 3890, localhost namespace)
     e = _env(env)
-    base = e.get("LLDAP_BASE_DN", "dc=deadkper,dc=com")
+    base = e.get("LLDAP_BASE_DN", "")
     r = run(["ldapsearch", "-x", "-H", f"ldap://{LDAP_HOST}:{LDAP_PORT[1]}",
              "-D", f"uid=svc-apps,ou=people,{base}",
              "-w", e.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
@@ -90,7 +90,7 @@ def _render_configs(env):
     if uid:
         u = {
             "id": uid,
-            "email": f"{uid}@{e.get('TOP_LEVEL_DOMAIN', 'deadkper.com')}",
+            "email": f"{uid}@{e.get('TOP_LEVEL_DOMAIN', '')}",
             "displayName": uid,
             "password": env.get("ADMIN_PASSWORD", ""),
             "groups": [env.get("LLDAP_APPS_ADMIN_GROUP", "lldap_apps_admin")],
@@ -98,7 +98,7 @@ def _render_configs(env):
         (old_users if port_open(*LDAP_PORT) and user_exists(env, uid) else new_users).append(u)
     svc = {
         "id": "svc-apps",
-        "email": f"svc-apps@{e.get('TOP_LEVEL_DOMAIN', 'deadkper.com')}",
+        "email": f"svc-apps@{e.get('TOP_LEVEL_DOMAIN', '')}",
         "displayName": "Service Apps",
         "password": env.get("LLDAP_SERVICE_ACCOUNT_PASSWORD", ""),
         "groups": [env.get("LLDAP_SERVICE_ACCOUNT_GROUPS", "lldap_strict_readonly")],
