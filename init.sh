@@ -52,6 +52,22 @@ EOF
   systemctl restart docker
 fi
 
+# --- zram swap: Debian cloud images ship swap-less; an OOM/pressure event then
+# sends kswapd into an unproductive scan loop (load 7-14, box unreachable) —
+# anonymous memory is unreclaimable without swap. zram over disk swap: fast,
+# no wear, effectively doubles RAM. Next step if insufficient: zswap, not disk.
+if ! swapon --noheadings 2>/dev/null | grep -q .; then
+  apt-get install -y systemd-zram-generator
+  cat > /etc/systemd/zram-generator.conf <<'EOF'
+[zram0]
+zram-size = min(ram / 2, 4096)
+compression-algorithm = lzo-rle
+swap-priority = 10
+EOF
+  systemctl daemon-reload
+  systemctl start systemd-zram-setup@zram0.service
+fi
+
 # --- clone stacks (skip if present) ---
 mkdir -p /opt/stacks /opt/backups /srv
 if [ ! -d /opt/stacks/.git ]; then
