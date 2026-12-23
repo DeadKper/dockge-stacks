@@ -14,7 +14,10 @@ import subprocess
 import sys
 
 TOOLS = ["docker", "run", "--rm", "--network", "host",
+         "-e", "KANIDM_ACCEPT_INVALID_CERTS=true",  # self-signed TLS pair
          "kanidm/tools:latest", "kanidm"]
+# 8443 is not published on the host; the loopback slot is 9091 (tunnel origin)
+URL = "https://localhost:9091"
 SERVER = ["docker", "exec", "kanidm", "/sbin/kanidmd", "recover-account"]
 
 
@@ -31,7 +34,7 @@ def _kcli(env, *args):
     pw = env.get("KANIDM_ADMIN_PASSWORD", "")
     if not pw:
         raise RuntimeError("kanidm bootstrap: KANIDM_ADMIN_PASSWORD empty in .env")
-    return _run(TOOLS + ["--url", "https://localhost:8443",
+    return _run(TOOLS + ["--url", URL,
                          "--name", "admin", "--password", pw] + list(args))
 
 
@@ -82,7 +85,7 @@ def ensure(env, compose_up=None, set_kv=None):
     _kcli(env, "group", "add-members", "jellyfin_access", uid)
     # credential set: `kanidm person credential <uid> set-password` is
     # interactive (stdin prompt) in 1.12; feed the password via stdin.
-    pwproc = subprocess.run(TOOLS + ["--url", "https://localhost:8443",
+    pwproc = subprocess.run(TOOLS + ["--url", URL,
                                      "--name", "admin", "--password",
                                      env["KANIDM_ADMIN_PASSWORD"],
                                      "person", "credential", uid,
