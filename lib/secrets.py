@@ -51,21 +51,10 @@ def gen_secrets():
         set_kv("LLDAP_SERVICE_ACCOUNT_PASSWORD", pw)
         print(f"lldap svc-apps password: {pw}   (copy NOW, shown once)")
 
-    # kanidm TLS pair (self-signed; kanidm has no auto-gen, certs are mandatory).
-    # Only valid for the cloudflared tunnel hop (noTLSVerify on the route).
-    keyp = Path("/srv/kanidm/data/tls/key.pem")
-    chainp = Path("/srv/kanidm/data/tls/chain.pem")
-    if not keyp.exists():
-        keyp.parent.mkdir(parents=True, exist_ok=True)
-        tld = parse_env().get("TOP_LEVEL_DOMAIN", "")
-        cn = f"auth.{tld}" if tld else "kanidm"
-        subprocess.run(
-            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-             "-keyout", str(keyp), "-out", str(chainp), "-days", "3650",
-             "-subj", f"/CN={cn}", "-addext", f"subjectAltName=DNS:{cn}"],
-            check=True, stdout=subprocess.DEVNULL)
-        keyp.chmod(0o600)
-        chainp.chmod(0o644)
+    if not has_secret("BESZEL_AGENT_KEY", env):
+        pw = _rand(["openssl", "rand", "-hex", "32"])
+        set_kv("BESZEL_AGENT_KEY", pw)
+        print(f"beszel agent key: {pw}   (copy NOW, shown once)")
 
     if not has_secret("JELLYFIN_PUBLIC_HOST", env):
         tld = parse_env().get("TOP_LEVEL_DOMAIN", "")
