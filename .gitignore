@@ -5,3 +5,6 @@ exitnodes/compose.yaml
 # generated live configs (rendered from *.j2, hold real values)
 lstu/lstu.conf
 lstu/lstu.conf.bak.*
+# lldap bootstrap OUTPUT (rendered from user.json.j2/group.json.j2, real values)
+lldap/bootstrap/user-configs/user-*.json
+lldap/bootstrap/group-configs/group-*.json
