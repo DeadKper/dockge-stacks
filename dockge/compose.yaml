@@ -6,6 +6,9 @@ services:
     environment:
       # stacks live in /opt/stacks itself (repo checkout), so point Dockge at /
       - DOCKGE_STACKS_DIR=/opt/stacks
+      # soft cap: heap ceiling, not a kill limit — node GCs hard approaching it,
+      # spikes up to it are tolerated, idle settles back (~128M total steady)
+      - NODE_OPTIONS=--max-old-space-size=224
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /opt/stacks:/opt/stacks
