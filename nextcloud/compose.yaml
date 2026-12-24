@@ -1,24 +1,61 @@
-# Nextcloud All-in-One. First boot: open the AIO setup wizard once via the
-# Cloudflare Tunnel, set NEXTCLOUD_DATADIR=/srv/nextcloud/data there.
-# NOTE: AIO wants to manage its own TLS; simplest behind Cloudflare Tunnel is to
-# skip AIO and use plain nextcloud:apache + mariadb if the wizard fights you.
+# Nextcloud split stack (post-AIO migration). dbpassword/redis password managed in config.php + NC_REDIS_PASS env.
+x-dbpass: &dbpass ccb0121b0ea684a0ae38f64fffd071f1c839203f71c1c62c
+x-rootpass: &rootpass 
+x-redispass: &redispass 
 services:
-  nextcloud-aio-mastercontainer:
-    image: nextcloud/all-in-one:latest
-    container_name: nextcloud-aio-mastercontainer
-    restart: unless-stopped
+  nc-mariadb:
+    image: mariadb:11.4
+    container_name: nc-mariadb
+    command: --transaction-isolation=READ-COMMITTED --innodb-buffer-pool-size=128M
     environment:
-      # APACHE_PORT applies to nextcloud-aio-apache (NC traffic), created after
-      # wizard completion. The mastercontainer wizard itself is hardwired 8080.
-      - APACHE_PORT=11000
-    ports:
-      # wizard UI (HTTPS :8080 inside, caddy self-signed)
-      - "127.0.0.1:8081:8080"
+      MYSQL_ROOT_PASSWORD: *rootpass
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: oc_nextcloud
+      MYSQL_PASSWORD: *dbpass
+    volumes: ["/srv/nextcloud/mariadb:/var/lib/mysql"]
+    networks: [nc-internal]
+
+  nc-redis:
+    image: redis:7-alpine
+    container_name: nc-redis
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+    networks: [nc-internal]
+
+  nc-php:
+    image: nextcloud:35.0.4-fpm-alpine
+    container_name: nc-php
+    depends_on: [nc-mariadb, nc-redis]
     volumes:
-      # AIO requires this exact volume name (its built-in backup checks it)
-      - nextcloud_aio_mastercontainer:/mnt/docker-aio-config
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /srv/nextcloud/data:/srv/nextcloud-data
-volumes:
-  nextcloud_aio_mastercontainer:
-    name: nextcloud_aio_mastercontainer
+      - /srv/nextcloud/src:/var/www/html
+      - /srv/nextcloud/data:/var/www/html/data
+      - /srv/nextcloud/config:/var/www/html/config
+    environment:
+      REDIS_HOST: nc-redis
+      PHP_MEMORY_LIMIT: 512M
+    networks: [nc-internal]
+
+  nc-nginx:
+    image: nginx:1.27-alpine
+    container_name: nc-nginx
+    depends_on: [nc-php]
+    ports: ["127.0.0.1:11000:80"]
+    volumes:
+      - /srv/nextcloud/src:/var/www/html
+      - /srv/nextcloud/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [nc-internal]
+
+  nc-cron:
+    image: nextcloud:35.0.4-fpm-alpine
+    container_name: nc-cron
+    user: "82:82"
+    entrypoint: ["/bin/sh","-c"]
+    command: ["while true; do php /var/www/html/cron.php; sleep 300; done"]
+    volumes:
+      - /srv/nextcloud/src:/var/www/html
+      - /srv/nextcloud/config:/var/www/html/config
+      - /srv/nextcloud/data:/var/www/html/data
+    restart: unless-stopped
+    networks: [nc-internal]
+
+networks:
+  nc-internal: {external: true}
