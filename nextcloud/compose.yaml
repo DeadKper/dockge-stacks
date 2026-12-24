@@ -6,6 +6,7 @@ services:
   nc-mariadb:
     image: mariadb:11.4
     container_name: nc-mariadb
+    restart: unless-stopped
     command: --transaction-isolation=READ-COMMITTED --innodb-buffer-pool-size=128M
     environment:
       MYSQL_ROOT_PASSWORD: *rootpass
@@ -18,12 +19,14 @@ services:
   nc-redis:
     image: redis:7-alpine
     container_name: nc-redis
+    restart: unless-stopped
     command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
     networks: [nc-internal]
 
   nc-php:
     image: nextcloud:35.0.4-fpm-alpine
     container_name: nc-php
+    restart: unless-stopped
     depends_on: [nc-mariadb, nc-redis]
     volumes:
       - /srv/nextcloud/src:/var/www/html
@@ -37,6 +40,7 @@ services:
   nc-nginx:
     image: nginx:1.27-alpine
     container_name: nc-nginx
+    restart: unless-stopped
     depends_on: [nc-php]
     ports: ["127.0.0.1:11000:80"]
     volumes:
