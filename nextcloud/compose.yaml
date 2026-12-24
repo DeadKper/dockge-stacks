@@ -32,6 +32,7 @@ services:
       - /srv/nextcloud/src:/var/www/html
       - /srv/nextcloud/data:/var/www/html/data
       - /srv/nextcloud/config:/var/www/html/config
+      - /srv/nextcloud/fpm/pool.conf:/usr/local/etc/php-fpm.d/zz-pool.conf:ro
     environment:
       REDIS_HOST: nc-redis
       PHP_MEMORY_LIMIT: 512M
