@@ -7,7 +7,7 @@ services:
     image: mariadb:11.4
     container_name: nc-mariadb
     restart: unless-stopped
-    command: --transaction-isolation=READ-COMMITTED --innodb-buffer-pool-size=128M
+    command: --transaction-isolation=READ-COMMITTED --innodb-buffer-pool-size=64M --performance-schema=OFF
     environment:
       MYSQL_ROOT_PASSWORD: *rootpass
       MYSQL_DATABASE: nextcloud
