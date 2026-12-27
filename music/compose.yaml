@@ -36,7 +36,6 @@ services:
       - /srv/music/fiesta-config:/config
     ports:
       - "127.0.0.1:3010:8080"
-      - "${TAILSCALE_IP}:3010:8080"
     networks: [music-internal]
 
   fiesta-yt:
@@ -59,7 +58,6 @@ services:
       - /srv/music/fiesta-config:/config
     ports:
       - "127.0.0.1:3011:8080"
-      - "${TAILSCALE_IP}:3011:8080"
     networks: [music-internal]
 
   cleanup:
@@ -88,7 +86,6 @@ services:
       LT_ALLOWED_SERVERS: http://navidrome:4533
     ports:
       - "127.0.0.1:4040:4040"
-      - "${TAILSCALE_IP}:4040:4040"
     networks: [music-internal]
 
 networks:
