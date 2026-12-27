@@ -4,7 +4,7 @@
 # env contract verified from upstream v0.12 (see plan Task 1)
 services:
   navidrome:
-    image: deluan/navidrome:v0.66.0
+    image: deluan/navidrome:0.66.0
     container_name: navidrome
     restart: unless-stopped
     ports: ["127.0.0.1:4533:4533"]
