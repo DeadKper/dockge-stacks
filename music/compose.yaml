@@ -1,0 +1,97 @@
+# music stack: navidrome + octo-fiesta ×2 + cleanup + listen-together
+# bindings: navidrome loopback-only; fiestas+jam dual-publish
+# (loopback for cloudflared + tailscale-IP for tailnet clients)
+# env contract verified from upstream v0.12 (see plan Task 1)
+services:
+  navidrome:
+    image: deluan/navidrome:v0.66.0
+    container_name: navidrome
+    restart: unless-stopped
+    ports: ["127.0.0.1:4533:4533"]
+    environment:
+      ND_LOGLEVEL: info
+    volumes:
+      - /srv/music:/music:ro
+      - /srv/music/navidrome-data:/data
+    networks: [music-internal]
+
+  fiesta-dz:
+    image: ghcr.io/v1ck3s/octo-fiesta:v0.12
+    container_name: fiesta-dz
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Library__DownloadPath: /app/downloads
+      Subsonic__Url: http://navidrome:4533
+      Subsonic__AdminUsername: ${ADMIN_USER}
+      Subsonic__AdminPassword: ${ADMIN_PASSWORD}
+      Subsonic__MusicService: Deezer
+      Subsonic__StorageMode: Permanent
+      Subsonic__StarMode: DownloadAndFavorite
+      Deezer__Arl: ${DEEZER_ARL}
+      Deezer__DownloadPath: /music/streamed/deezer
+    volumes:
+      - /srv/music/streamed/deezer:/music/streamed/deezer
+      - /srv/music/fiesta-config:/config
+    ports:
+      - "127.0.0.1:3010:8080"
+      - "${TAILSCALE_IP}:3010:8080"
+    networks: [music-internal]
+
+  fiesta-yt:
+    image: ghcr.io/v1ck3s/octo-fiesta:v0.12
+    container_name: fiesta-yt
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Library__DownloadPath: /app/downloads
+      Subsonic__Url: http://navidrome:4533
+      Subsonic__AdminUsername: ${ADMIN_USER}
+      Subsonic__AdminPassword: ${ADMIN_PASSWORD}
+      Subsonic__MusicService: YouTubeMusic
+      Subsonic__StorageMode: Permanent
+      Subsonic__StarMode: DownloadAndFavorite
+      YouTubeMusic__DownloadPath: /music/streamed/yt
+    volumes:
+      - /srv/music/streamed/yt:/music/streamed/yt
+      - /srv/music/fiesta-config:/config
+    ports:
+      - "127.0.0.1:3011:8080"
+      - "${TAILSCALE_IP}:3011:8080"
+    networks: [music-internal]
+
+  cleanup:
+    image: python:3.12-alpine
+    container_name: music-cleanup
+    restart: unless-stopped
+    environment:
+      NAVIDROME_URL: http://navidrome:4533
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      GRACE_HOURS: ${GRACE_HOURS:-6}
+      CLEANUP_ENABLED: ${CLEANUP_ENABLED:-false}
+      CLEANUP_DRY_RUN_INTERVAL: ${CLEANUP_DRY_RUN_INTERVAL:-3600}
+    volumes:
+      - /srv/music:/srv/music
+      - ./cleanup/cleanup.py:/cleanup.py:ro
+    command: ["python", "/cleanup.py"]
+    networks: [music-internal]
+
+  listen-together:
+    image: git.alsogamer.com/alsog/listen-together:1.0.6
+    container_name: listen-together
+    restart: unless-stopped
+    environment:
+      LT_PORT: "4040"
+      LT_ALLOWED_SERVERS: http://navidrome:4533
+    ports:
+      - "127.0.0.1:4040:4040"
+      - "${TAILSCALE_IP}:4040:4040"
+    networks: [music-internal]
+
+networks:
+  music-internal:
+    name: music-internal
+    external: true
