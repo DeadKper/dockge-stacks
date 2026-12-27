@@ -7,8 +7,9 @@ services:
     image: deluan/navidrome:0.66.0
     container_name: navidrome
     restart: unless-stopped
-    ports: ["127.0.0.1:4533:4533"]
+    ports: ["127.0.0.1:4533:4533", "100.107.139.24:4533:4533"]
     environment:
+      ND_MUSICFOLDER: /music
       ND_LOGLEVEL: info
     volumes:
       - /srv/music:/music:ro
@@ -36,6 +37,7 @@ services:
       - /srv/music/fiesta-config:/config
     ports:
       - "127.0.0.1:3010:8080"
+      - "100.107.139.24:3010:8080"
     networks: [music-internal]
 
   fiesta-yt:
@@ -58,6 +60,7 @@ services:
       - /srv/music/fiesta-config:/config
     ports:
       - "127.0.0.1:3011:8080"
+      - "100.107.139.24:3011:8080"
     networks: [music-internal]
 
   cleanup:
@@ -88,7 +91,19 @@ services:
       - "127.0.0.1:4040:4040"
     networks: [music-internal]
 
+  mergesonic:
+    build: ./mergesonic
+    container_name: mergesonic
+    restart: unless-stopped
+    ports: ["127.0.0.1:3015:3015", "100.107.139.24:3015:3015"]
+    environment:
+      UPSTREAM_NAV: http://navidrome:4533
+      UPSTREAM_DZ: http://fiesta-dz:8080
+      UPSTREAM_YT: http://fiesta-yt:8080
+      LISTEN: ":3015"
+    networks: [music-internal]
 networks:
   music-internal:
     name: music-internal
     external: true
+
