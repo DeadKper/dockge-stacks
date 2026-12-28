@@ -12,8 +12,8 @@ services:
       ND_MUSICFOLDER: /music
       ND_LOGLEVEL: info
     volumes:
-      - /srv/music:/music:ro
-      - /srv/music/navidrome-data:/data
+      - /srv/music/library:/music:ro
+      - /srv/navidrome-data:/data
     networks: [music-internal]
 
   fiesta-dz:
@@ -100,10 +100,22 @@ services:
       UPSTREAM_NAV: http://navidrome:4533
       UPSTREAM_DZ: http://fiesta-dz:8080
       UPSTREAM_YT: http://fiesta-yt:8080
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       LISTEN: ":3015"
     networks: [music-internal]
+
+  fugue:
+    image: ghcr.io/deadkper/fugue:v0.2.0-music.2
+    container_name: fugue
+    restart: unless-stopped
+    ports: ["127.0.0.1:3016:4533", "100.107.139.24:3016:4533"]
+    volumes:
+      - /opt/stacks/music/fugue/fugue.toml:/etc/fugue/fugue.toml:ro
+      - /srv/fugue-data:/data
+    networks: [music-internal]
+
 networks:
   music-internal:
     name: music-internal
     external: true
-

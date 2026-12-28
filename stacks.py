@@ -130,7 +130,8 @@ def cmd_up(names, recreate, no_docker=False):
                     compose(d, "down", check=False)
                     boot.recreate(env)  # owns delete-state + up + ensure
                     continue
-                if compose(d, "ps", "-q", check=False).stdout.strip():
+                r_ps = compose(d, "ps", "-q", check=False)
+                if (r_ps.stdout or "").strip():
                     compose(d, "down")
                 compose(d, "up", "-d", "--force-recreate", "--remove-orphans")
             else:

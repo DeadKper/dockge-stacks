@@ -18,6 +18,7 @@ services:
       # /srv/tailscale/state and the var can stay blank (set via ${${TAILSCALE_AUTHKEY:-}:-})
       - ${TAILSCALE_AUTHKEY:-}=${TS_AUTHKEY:-}
       - TS_HOSTNAME=homelab
+      - TS_USERSPACE=false
       # no --advertise-exit-node: tailnet is device-to-device only, nothing routes
       # through the server; add flags back if a need appears (recovery: git show)
       - TS_EXTRA_ARGS=--accept-dns=false --accept-routes
