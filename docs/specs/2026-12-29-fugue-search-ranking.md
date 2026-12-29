@@ -130,6 +130,12 @@ own adjacency tells us the provider grouped them).
 - Cover/remix sink: title containing the run anchor's title plus
   `(cover|remix)` (case-insensitive) → additional ×0.8 decay. `feat|live`
   dropped per round-2 review (user locked cover|remix).
+- Severity guard (user, round 3): the penalty must never be so severe that
+  covers/remixes from other backends rank ABOVE the anchor artist's own
+  original. Guard: a cover-tagged entry's final score is capped below the
+  anchor's original's score (cap = anchor original's score × 0.95), so
+  covers can never leapfrog the artist's true original regardless of which
+  backend they came from.
 - The artist name's own token match adds a bonus to both song and the artist
   card; artist cards also inherit `0.6 × best song score` from their
   strongest song, so `Feel Good Inc` lifts the Gorillaz artist card in
