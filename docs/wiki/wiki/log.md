@@ -129,3 +129,23 @@
 - Updated: music/comparison-ldap-path-A-vs-B.md
 - Updated: music/investigation-ldap-pivot-paths.md
 
+## [2026-12-29] capture | 6 insights (tool)
+- Raw: raw/sessions/2026-12-29-session-2026-12-29-000706.md
+- Filed 1 · reinforced 0 · review 0 · rejected 5
+
+## [2026-12-29] finalize | TagLib CombinedTag gotcha from fiesta replaygain work; 5 unsupported/derivable claims left out per Jev (details preserved in raw session capture)
+- Updated: gotchas/taglib-m4a-combinedtag-not-appletag.md
+
+## [2026-12-29] capture | 8 insights (tool)
+- Raw: raw/sessions/2026-12-29-session-2026-12-29-030049.md
+- Filed 3 · reinforced 0 · review 0 · rejected 5
+
+## [2026-12-29] finalize | Ranked search3 shipped: RRF+text merge, run decay/cover guard, artist-card inheritance; pagination window bug caught live and fixed (v0.2.1-music.2 deployed). LDAP pivot declined (fork clears LDAP users' stored passwords; path A and B both declined, status quo recorded).
+- Updated: music/fugue-ranked-search3-merges.md
+- Updated: music/investigation-ldap-pivot-paths.md
+- Updated: music/comparison-ldap-path-A-vs-B.md
+
+## [2026-12-29] capture | 1 insights (tool)
+- Raw: raw/sessions/2026-12-29-session-2026-12-29-030140.md
+- Filed 0 · reinforced 0 · review 1 · rejected 0
+
