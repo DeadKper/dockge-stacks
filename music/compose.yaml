@@ -17,7 +17,9 @@ services:
     networks: [music-internal]
 
   fiesta-dz:
-    image: ghcr.io/v1ck3s/octo-fiesta:v0.12
+    # patched build: ReplayGain tagging + emission (auto-rebuilt daily against
+    # upstream by DeadKper/octo-fiesta-image; patches/{replaygain}.patch)
+    image: ghcr.io/deadkper/octo-fiesta-dz@sha256:9d31e637684a794fabe08d26a47fd947970a2f9130ccc8a94db71c2601f19aee
     container_name: fiesta-dz
     restart: unless-stopped
     environment:
@@ -43,9 +45,9 @@ services:
 
   fiesta-yt:
     # patched build: search query = YT link/videoId resolves that exact video
-    # (auto-rebuilt daily against upstream by DeadKper/octo-fiesta-yturl-image;
-    # upstream PR pending). fiesta-dz stays on upstream.
-    image: ghcr.io/deadkper/octo-fiesta-yturl:20261229
+    # + ReplayGain (auto-rebuilt daily against upstream by
+    # DeadKper/octo-fiesta-image; patches/{yturl-search,replaygain}.patch)
+    image: ghcr.io/deadkper/octo-fiesta-yturl@sha256:4856226d76499b050ad3accca805b1f4dff7ea920c65f1e78291d001b6afa7e4
     container_name: fiesta-yt
     restart: unless-stopped
     environment:
