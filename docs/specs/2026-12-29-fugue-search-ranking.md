@@ -97,7 +97,7 @@ weight_norm 1.0/0.67/0.33, rrf_k 10, bridge div 10):
 | dz rank0 same song (text 3.0) | 0.67/10 + 0.30 | 0.367 — dedup keeps dz slot |
 | yt rank1 related artist (text 1.5) | 0.33/11 + 0.15 | 0.180 |
 | dz rank1 cover, WITHIN same-artist run (text 2.7 × proximity 0.85 × sink 0.8 = 1.836) | 0.67/11 + 0.1836 | 0.2445, capped below anchor |
-| dz rank1 cover, NO same-artist run (cross-backend fixture: sink does not apply, tag only drives cap) | 0.67/11 + 0.27 | 0.367 pre-cap, capped below anchor |
+| dz rank1 cover, NO same-artist run (cross-backend fixture: sink does not apply, tag only drives cap) | 0.67/11 + 0.27 | 0.331 pre-cap, capped below anchor |
 | nav rank0 perfect (text 3.0, `search_sorted_by=none`) | no rank term + 0.30 | 0.300 |
 | yt rank3 fuzzy `clint eastwod` (text 2.36) | 0.33/13 + 0.236 | 0.261 — beats dz rank0 weak 0.167 |
 
