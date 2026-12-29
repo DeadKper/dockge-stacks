@@ -72,12 +72,25 @@ services:
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       GRACE_HOURS: ${GRACE_HOURS:-6}
-      CLEANUP_ENABLED: ${CLEANUP_ENABLED:-false}
+      CLEANUP_ENABLED: ${CLEANUP_ENABLED:-true}
       CLEANUP_DRY_RUN_INTERVAL: ${CLEANUP_DRY_RUN_INTERVAL:-3600}
     volumes:
       - /srv/music:/srv/music
       - ./cleanup/cleanup.py:/cleanup.py:ro
     command: ["python", "/cleanup.py"]
+    networks: [music-internal]
+
+  navidrome-db-backup:
+    image: alpine:3.21
+    container_name: navidrome-db-backup
+    restart: unless-stopped
+    environment:
+      BACKUP_KEEP: "14"
+    volumes:
+      - /srv/navidrome-data:/data:ro
+      - /srv/backups/navidrome:/backups
+      - ./backup/run.sh:/run.sh:ro
+    entrypoint: ["sh", "/run.sh"]
     networks: [music-internal]
 
   listen-together:
