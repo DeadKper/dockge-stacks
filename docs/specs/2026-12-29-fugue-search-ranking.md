@@ -208,7 +208,7 @@ cover_sink = 0.8                 # extra multiplier for (cover|remix) titles
 cover_cap_fraction = 0.95        # cover final score <= anchor original × this
 artist_card_inherit = 0.6        # artist card gets best-song-score × this
 token_score = 1.0                # per query token
-pair_cap_per_field = 2           # best-N token/word pairs counted per field
+pair_cap_per_field = 3           # best-N token/word pairs counted per field
 max_weight = 15                  # weight_norm denominator = heaviest backend weight
 ```
 
@@ -219,7 +219,7 @@ weight itself stays per-backend (`backends.<name>.weight`) as today.
 ## Acceptance
 
 1. `cargo test` — unit tests in the new relevance module: Levenshtein
-   (`eastwod`/`eastwood` = 0.875, `light`/`ligth` after folding = 1.0),
+   (`eastwod`/`eastwood` = 0.875, `light`/`ligth` = 0.8 (Damerau transposition)),
    field multipliers, RRF order-term ranking, same-artist proximity decay (within-backend contiguous runs only),
    cover extra-decay, tie-break chain, unsorted-backend text-only contribution (`search_sorted_by=none`),
    artist-card inheritance (0.6 × best song score).
