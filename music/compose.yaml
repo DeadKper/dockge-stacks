@@ -91,20 +91,6 @@ services:
       - "127.0.0.1:4040:4040"
     networks: [music-internal]
 
-  mergesonic:
-    build: ./mergesonic
-    container_name: mergesonic
-    restart: unless-stopped
-    ports: ["127.0.0.1:3015:3015", "100.107.139.24:3015:3015"]
-    environment:
-      UPSTREAM_NAV: http://navidrome:4533
-      UPSTREAM_DZ: http://fiesta-dz:8080
-      UPSTREAM_YT: http://fiesta-yt:8080
-      ADMIN_USER: ${ADMIN_USER}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-      LISTEN: ":3015"
-    networks: [music-internal]
-
   fugue:
     image: ghcr.io/deadkper/fugue:v0.2.0-music.6
     container_name: fugue
