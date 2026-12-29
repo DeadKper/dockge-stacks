@@ -138,14 +138,18 @@ own adjacency tells us the provider grouped them).
   neighbors.
 - Cross-backend: no decay between backends — a dz entry with a great token
   match is never penalized because yt also returned that artist.
-- Cover/remix sink: title containing the run anchor's title plus
-  `(cover|remix)` (case-insensitive) → additional ×0.8 decay. `feat|live`
-  dropped per round-2 review (user locked cover|remix).
+- Cover/remix sink: title containing the run anchor's title plus a
+  parenthetical group whose word is `cover` or `remix` (case-insensitive;
+  paren-context — bare words like "Cover Me" or "Discovery" do not match)
+  → additional ×0.8 decay. `feat|live` dropped per round-2 review (user
+  locked cover|remix).
 - Severity guard (user, round 3): the penalty must never be so severe that
   covers/remixes from other backends rank ABOVE the anchor artist's own
   original. Guard (round-5 fix, applies cross-backend): ANY entry whose
-  title contains `(cover|remix)` (case-insensitive) is tagged as a cover
-  independent of runs, and its final score is capped below the best-scoring
+  folded title contains a parenthetical group whose word is `cover` or
+  `remix` (case-insensitive; paren-context — "Cover Me"/"Discovery" do not
+  match) is tagged as a cover independent of runs, and its final score is
+  capped below the best-scoring
   non-cover entry with the same `artist_key()` — cap = that entry's score ×
   `cover_cap_fraction` (0.95). A dz cover with no same-artist run is still
   capped against the yt/nav original of the same artist.
