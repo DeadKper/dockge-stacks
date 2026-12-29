@@ -1,8 +1,11 @@
 # Tailscale on the host net — replaces wg-easy as the VPN layer.
-# One-time setup: create an auth key at https://login.tailscale.com/admin/settings/keys
-# (reusable, ephemeral off), then either put it in /opt/stacks/.env as ${TAILSCALE_AUTHKEY:-}
+# One-time setup: create an auth key at
+# https://login.tailscale.com/admin/settings/keys
+# (reusable, ephemeral off), then either put it in /opt/stacks/.env as
+# ${TAILSCALE_AUTHKEY:-}
 # or run `docker compose exec tailscale tailscale up --authkey=...` once.
-# Advertised as exit node + accepts the tailnet's routes (MagicDNS handles names).
+# Advertised as exit node + accepts the tailnet's routes
+# (MagicDNS handles names).
 services:
   tailscale:
     image: tailscale/tailscale:latest
@@ -14,16 +17,19 @@ services:
     devices:
       - /dev/net/tun:/dev/net/tun
     environment:
-      # ${TAILSCALE_AUTHKEY:-} only needed for FIRST login; after that state persists in
-      # /srv/tailscale/state and the var can stay blank (set via ${${TAILSCALE_AUTHKEY:-}:-})
+      # ${TAILSCALE_AUTHKEY:-} only needed for FIRST login; after that
+      # state persists in /srv/tailscale/state and the var can stay blank
+      # (set via ${${TAILSCALE_AUTHKEY:-}:-})
       - ${TAILSCALE_AUTHKEY:-}=${TS_AUTHKEY:-}
       - TS_HOSTNAME=homelab
       - TS_USERSPACE=false
-      # no --advertise-exit-node: tailnet is device-to-device only, nothing routes
-      # through the server; add flags back if a need appears (recovery: git show)
+      # no --advertise-exit-node: tailnet is device-to-device only,
+      # nothing routes through the server; add flags back if a need
+      # appears (recovery: git show)
       - TS_EXTRA_ARGS=--accept-dns=false --accept-routes
       - TS_STATE_DIR=/var/lib/tailscale
     volumes:
       - /srv/tailscale/state:/var/lib/tailscale
-      # expose host services (jellyfin :8096 etc.) — same netns, no NAT layer
+      # expose host services (jellyfin :8096 etc.) — same netns, no NAT
+      # layer
     network_mode: host
