@@ -8,3 +8,7 @@ lstu/lstu.conf.bak.*
 # lldap bootstrap OUTPUT (rendered from user.json.j2/group.json.j2, real values)
 lldap/bootstrap/user-configs/user-*.json
 lldap/bootstrap/group-configs/group-*.json
+
+# session-local working files
+handoff.md
+docs/wiki/.jev-wiki/
