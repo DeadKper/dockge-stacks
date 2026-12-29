@@ -34,61 +34,47 @@ be computed in fugue from strings + backend list position.
 - Entry fields carry no score; ordering is the only relevance signal.
 - Navidrome ordering unverifiable (library empty). Treated as unsorted.
 
-### Scoring
+### Scoring: reciprocal-rank fusion + text bridge
 
-Per merged item (song or artist):
+Provider ordering is fused with reciprocal rank fusion (RRF) plus a text
+bridge term (algorithm comparison round 3; five candidates simulated against
+a live-shaped merge — user-div, additive, multiplicative, pure RRF, RRF+text;
+the four losers and their numbers are in the raw session capture):
 
-```text
-score = provider_position_score + token_match_bonus
+```
+final = weight_norm / (rrf_k + rank) + text_score / text_bridge_div
 
-token_score = 1.0 per query token (normalized unit)
-token_match_bonus = Σ over (query_token, field_word) pairs:
-    token_score × similarity × field_mult, capped at the best 2 pairs
-    per field (a 40-word bio must not outscore a 3-token title)
-
-similarity:
-  1.0                       exact match after folding (normalize()/artist_key())
-  a 0..1 similarity  the ONLY contract: any reasonable per-pair algorithm
-                     returning [0, 1]; the score multiplies it
-                     (`token_score × sim × field_mult`). The user's 7/8
-                     example was illustrative, not a locked formula.
-                     Chosen algorithm: Levenshtein ratio
-                     (`1 − dist/max_len`) — transposition-aware via
-                     Damerau extension (~2 lines) if needed later;
-                     `light`/`ligth` = 0.8 (Damerau) / 0.6 (plain)
-  0                          below threshold 0.5
-
-Reconciliation (review round 2): the user's 7/8 was an example; the contract
-is "algorithm returns 0..1, used as the scoring distance multiplier".
-Damerau-Levenshtein chosen (handles transpositions, the common typo class);
-plain Levenshtein acceptable as v1.
-
-field_mult: title 1.0 (any similarity < 1.0 → ×0.9), artist 0.8, album 0.5
+weight_norm = weight / max_weight        (heaviest backend = 1.0)
+rank        = item's index in the backend's own list (0-based)
 ```
 
-- Fuzzy example from user: `eastwod` vs `eastwood` → 7/8 chars →
-  `token_score × 7/8 × 0.9` on title.
-- Levenshtein is hand-rolled (~20 lines DP on `&str`, `&[u8]`), placed in a
-  new `relevance` module next to `dedup::matcher`'s `normalize()`. No new
-  dependency. Folding ensures `ligth`→`light` matches after accent/apostrophe
-  normalization.
-- Tokenization: query split on whitespace; field words split on whitespace
-  and common separators (dash, slash, dot). Empty tokens ignored.
+- Position is a reciprocal, not an exponential: rank 0 = 1/k, rank 10 = 1/(k+10),
+  rank 50 = 1/(k+50) — each rank down is worth less, smoothly, never zero.
+  Position is meaningful at every depth (rank 50 still carries ~1/6 of rank 0's
+  order value, unlike exponential decay's cliff).
+- Weight is orthogonal to position: it scales the whole order term, so a
+  heavier backend's #1 and #50 both beat the lighter backend's equivalents —
+  trust, applied uniformly down the list.
+- `text_score` (the token/fuzzy/proximity machinery below) is a BRIDGE term:
+  it cannot reorder a provider's head-of-list by itself (rank-0 terms are
+  ~0.1-0.4, three full tokens ≈ 0.3 with default div 10), but a clearly
+  stronger match can cross backends (typo `clint eastwod` → fuzzy yt entry
+  0.261 beats a dz rank-0 weak coincidence 0.167).
+- `rrf_k` and `text_bridge_div` are the two order-vs-relevance dials:
+  raise `text_bridge_div` to trust provider order more; lower it to let text
+  matching reorder more aggressively.
 
-### Position decay (provider order preserved)
+Worked acceptance numbers (defaults: weights nav 15/dz 10/yt 5 →
+weight_norm 1.0/0.67/0.33, rrf_k 10, bridge div 10):
 
-For backends configured `search_sorted_by = relevance` (fiesta-dz, fiesta-yt —
-verified; navidrome defaults `false`):
-
-- Position score decays per rank: `provider_position_score = base × 0.85^rank`
-  (rank 0-based). The provider's #1 stays effectively first.
-- `base` = backend weight × 10 (worked calibration: dz w10 rank 0 = 100;
-  rank 10 = 19.7; a 3-token exact title match = 3.0). Provider rank always
-  dominates token bonus for relevance backends — token bonus exists to
-  break ties and lift cross-backend duplicates, never to reorder a sorted
-  provider's head of list.
-- For `search_sorted_by = false` backends: no position score; token bonus
-  only.
+| case | term breakdown | final |
+|---|---|---|
+| yt rank0 original (text 3.0) | 0.33/10 + 0.30 | 0.333 |
+| dz rank0 same song (text 3.0) | 0.67/10 + 0.30 | 0.367 — dedup keeps dz slot |
+| yt rank1 related artist (text 1.5) | 0.33/11 + 0.15 | 0.180 |
+| dz rank1 cover (text 2.16 = 2.7 × cover_sink 0.8) | 0.67/11 + 0.216 | 0.277, capped below anchor |
+| nav rank0 perfect (text 3.0) | 1.0/10 + 0.30 | 0.400 |
+| yt rank3 fuzzy `clint eastwod` (text 2.36) | 0.33/13 + 0.236 | 0.261 — beats dz rank0 weak 0.167 |
 
 ### Pagination interaction (review round 1 addition)
 
@@ -185,7 +171,8 @@ round 3) so tuning needs no code rewrite:
 
 ```toml
 [scoring]
-position_decay = 0.85            # per-rank multiplier for relevance backends
+rrf_k = 10                       # RRF smoothing constant (order-term scale)
+text_bridge_div = 10             # text bridge divisor (order-vs-relevance dial)
 similarity_floor = 0.5           # below this, a token contributes 0
 fuzzy_mult = 0.9                 # title similarity < 1.0
 title_mult = 1.0
@@ -197,6 +184,7 @@ cover_cap_fraction = 0.95        # cover final score <= anchor original × this
 artist_card_inherit = 0.6        # artist card gets best-song-score × this
 token_score = 1.0                # per query token
 pair_cap_per_field = 2           # best-N token/word pairs counted per field
+max_weight = 15                  # weight_norm denominator = heaviest backend weight
 ```
 
 Every key has a default equal to the value shown; an absent `[scoring]`
@@ -207,11 +195,11 @@ weight itself stays per-backend (`backends.<name>.weight`) as today.
 
 1. `cargo test` — unit tests in the new relevance module: Levenshtein
    (`eastwod`/`eastwood` = 0.875, `light`/`ligth` after folding = 1.0),
-   field multipliers, position decay ordering, same-artist proximity decay (within-backend contiguous runs only),
+   field multipliers, RRF order-term ranking, same-artist proximity decay (within-backend contiguous runs only),
    cover extra-decay, tie-break chain, `search_sorted_by=false` bypass,
    artist-card inheritance (0.6 × best song score).
 2. Local mock probe: two mock backends, one relevance-ordered, one not;
-   merged order respects position decay for the first, token scoring for
+   merged order respects RRF position for the first, text scoring for
    the second, tie broken by toml order.
 3. Live probe after deploy: `feel good inc` → Gorillaz exact match first,
    Gorillaz group clustered, dz/yt covers below; `clint eastwod` fuzzy
