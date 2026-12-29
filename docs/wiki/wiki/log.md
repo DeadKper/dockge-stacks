@@ -149,3 +149,9 @@
 - Raw: raw/sessions/2026-12-29-session-2026-12-29-030140.md
 - Filed 0 · reinforced 0 · review 1 · rejected 0
 
+## [2026-12-29] lint | 0 added, 0 broken links, 19 unbacked claims
+- Pages: 11
+- TOC updated: 2 · missing files: 0
+- Orphans: 3 · raw backlog: 1
+- Contradiction checks: 0 · duplicate candidates: 0
+

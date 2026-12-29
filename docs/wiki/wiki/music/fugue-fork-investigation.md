@@ -2,9 +2,9 @@
 title: Fugue fork investigation (2026-12-28)
 type: investigation/summary
 topic: music
-summary: Root causes of the Feishin infinite-list bug in fugue, the fugue fork plan (relay auth, native login, list/search fixes), and stack-side follow-ups verified by live probes.
+summary: "Root causes of the Feishin infinite-list bug in fugue, the fugue fork plan (relay auth, native login, list/search fixes), and stack-side follow-ups verified by live probes."
 tags: [music, fugue, feishin, navidrome, debugging]
-updated: 2026-12-28
+updated: 2026-12-29
 sources: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
 claims:
   - id: c1
@@ -40,8 +40,8 @@ claims:
     last_checked: 2026-12-28
   - id: c5
     text: "CORRECTED 2026-12-29: the stale ADMIN_PASSWORD was in the music-cleanup CONTAINER's environment (created 2026-12-27 07:46, before the user's 2026-12-27 password fix) — the .env file itself was correct all along. Symptom: hourly navidrome getStarred2 error=40 (172.27.0.7, hourly at :46:47). Fix = docker compose up -d --force-recreate cleanup (done 2026-12-29; first pass succeeded: 4 candidates, enabled=False dry-run). CLEANUP_ENABLED=false so no deletion happens. Scope check: cleanup.py deletes ONLY /srv/music/streamed files (STREAMED_ROOT), never imported/ or navidrome-data/."
-    status: resolved
-    support: 1.0
+    status: verified
+    support: 1
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md, "docker inspect music-cleanup Created=2026-12-27T07:46:35Z; md5 of container env != md5 of /opt/stacks/.env value; post-recreate logs 'pass: 4 candidate(s), enabled=False'"]
     files: [../../..//music/cleanup/cleanup.py, ../../..//music/compose.yaml]
     reviewed: 2026-12-29
@@ -55,12 +55,12 @@ claims:
     reviewed: 2026-12-28
     last_checked: 2026-12-28
   - id: c7
-    text: "Fugue does NOT route getMusicDirectory or startScan (fallback → ok-empty) but Feishin Navidrome-type flows need them (folders view subdirs + getSongsByFolder; sidebar rescan + tag-editor refreshItems). getIndexes IS routed (covers getFolder root). getUser is routed."
+    text: Fugue does NOT route getMusicDirectory or startScan (fallback → ok-empty) but Feishin Navidrome-type flows need them (folders view subdirs + getSongsByFolder; sidebar rescan + tag-editor refreshItems). getIndexes IS routed (covers getFolder root). getUser is routed.
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../fugue/src/subsonic/mod.rs]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c8
     text: "Navidrome POST /auth/login contract (fugue 1b must mirror): body {username, password} plaintext-compared against the decrypted DB password; response {id, name, username, isAdmin, subsonicSalt (3-byte hex), subsonicToken (md5(pw+salt)), token (JWT)}. JWT claims: sub=username, uid=user.ID, adm, epoch=token_epoch; exp=SessionTimeout (48h here); refreshed in-flight via X-ND-Authorization response header. Native /api auth = Bearer in x-nd-authorization; rejected if uid≠user.ID ('token issued for a different user') or epoch mismatch ('token revoked')."
@@ -68,15 +68,15 @@ claims:
     support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../navidrome/server/auth.go]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c9
     text: "Feishin Navidrome-type feature gating keys off ping.body.serverVersion via semver VERSION_INFO (0.48.0 SHARING, 0.55.0 BFR+TAGS, 0.57.0 SERVER_PLAY_QUEUE v2, 0.61.0 image uploads). Fugue reports serverVersion 0.1.0 → all these features resolve absent. If the fork ships native /api passthrough, spoof serverVersion ≥0.61.0 (or navidrome's real version) or BFR-role/tag/queue-v2 paths silently degrade."
     status: verified
-    support: 0.75
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../fugue/src/subsonic/response.rs]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c10
     text: "Feishin Subsonic-path auth dialects: legacyAuth OFF → s=<12-char random salt>&t=md5(pw+salt), fresh per request, getUser.view as login probe; legacyAuth ON → p= plaintext URL-encoded (no hex/enc: variant in feishin). Both attach credentials to getCoverArt/stream URLs. Fork plan: validate client u/t/s by relaying to navidrome ping per request and pass client params verbatim to backends (password cannot be recovered from token auth)."
@@ -92,51 +92,51 @@ claims:
     support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../navidrome/persistence/user_repository.go]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c12
     text: "Fugue's static-config auth currently WORKS against navidrome (auth ok method=token ×719). Deployed fugue's only real failures: dropped-params (c1), missing offsets (c2), unhandled /auth/login (1×), jukeboxControl (1× — feishin probe; navidrome 501s it too, cosmetic)."
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c13
     text: "Feishin sends getAlbumList2 byYear/byGenre from home carousels (RELEASE_DATE, GENRES) and albums-library filters, always size=20&offset=0 first page; failing requests repeat every ~10-30s while the client is open → ~600/day per list type of error volume."
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c14
     text: "Fugue's cache refresh (60s) syncs 0 artists/albums/tracks on all 3 backends because the navidrome library is EMPTY (0 albums, getGenres {}) and fiestas return no browsable artists. byGenre/byYear empty results are partly real (no library content) — but the missing-param bug would still break them even with content."
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../fugue/src/cache/refresh.rs]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c15
     text: "The 08:00-10:07 navidrome auth-fail storm (521 ping 401s) predates the current fugue container boot (10:16) and matches the pre-fix credential era. Current stack's only live auth-failure source is music-cleanup (stale .env password). listen-together and fiestas register players without auth failures."
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c16
     text: "Navidrome JWT 'Native API: rejected token error=\"token issued for a different user\"' (36× at 08:51 on 2026-12-27) = a cached Feishin ndCredential JWT minted before the 08:13 JWT-secret recreation, carrying a uid from an older user id. CheckClaims rejects uid≠user.ID. Self-limiting: re-login mints a fresh token. Not a fugue/stack bug."
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c17
     text: "mergesonic (superseded Go merger on 3015, main.go 413 lines) fans out ONLY search3 (JSON), star/unstar (per-ID split), playlist mutations (songId prefix routing), pins play-queue to navidrome; everything else passes to navidrome. Never handled getAlbumList2 merge or offsets; namespaces IDs with ext-deezer-/ext-youtubemusic- prefixes (regex). Reference for fugue namespacing; teardown candidate after the fugue fork works."
     status: verified
-    support: 0.7
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../fugue/src/subsonic/models.rs]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c18
     text: "Fugue's merge_search_results dedups ONLY artists (by name via keep_richer_artist); albums and songs are concatenated and truncated with NO dedup. Combined with fiesta-dz ignoring offsets, naive offset handling would repeat Deezer items across pages. Reviewer B3: use a per-backend 'ignores offset' quirk and exclude such backends from fanout when offset>0."
@@ -144,7 +144,7 @@ claims:
     support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../fugue/src/subsonic/models.rs]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c19
     text: "Fugue config BackendConfig.username/password are non-optional (no serde defaults); removing creds for passthrough backends fails config parse at startup. The fork must make them Option<String> validated as required only when auth=\"static\", and ship explicit auth=\"passthrough\" per backend rather than relying on a default heuristic (reviewer B4/N5)."
@@ -152,44 +152,48 @@ claims:
     support: 0.85
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../fugue/src/config.rs]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c20
     text: "Feishin's OpenSubsonic 'authenticate' calls getUser.view (not ping) and reads resp.body.user.adminRole/username; fugue's get_user fabricates that object. The relay refactor must keep get_user's fabricated response shape. Also: feishin reads `name` from the /auth/login zod schema (7 fields incl. name) — mirror the full navidrome contract (reviewer N1)."
     status: verified
-    support: 0.75
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
     files: [../../../feishin/src/renderer/api/subsonic/subsonic-api.ts]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c21
     text: "Deploy (user-taken decisions): one fork release ships 1a (pass-through token relay, per-request relay validation) + 1b (native login + JWT in-memory session) + 1c (list/search fixes incl. prefix-window fetch [0..offset+count) then slice, bounded ~1000; fiesta-dz excluded from offset>0 fanout). Fork under GitHub DeadKper (gh CLI, ssh), local docker build → ghcr.io/deadkper/fugue:<tag>, compose pins the tag, VPS pulls. Rust builds LOCAL only (VPS 2-core/4GB ~1.9GB free; laptop cargo 1.94.1, fugue release build ~1m44s)."
     status: user-stated
     support: 0.9
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
   - id: c22
     text: "Design review (fresh reviewer pass) verdict BLOCK with 4 blocking findings, all addressed in the design doc: B1 native /api/* passthrough needed for feishin-as-Navidrome browse (scope decision resolved: passthrough, fiestas single-source by construction); B2 prefix-window fetch contract (fetch [0,offset+count), slice [offset,offset+count)); B3 fiesta-dz offset-ignoring quirk (exclude when offset>0); B4 config migration (Option<String> creds + explicit auth mode). Non-blocking: name field in login response, JWT exp claim, short-TTL positive cache optional, api-key story = 'rejected unless static entry exists', explicit auth mode per backend, explicit auth.relay.url, fiesta relay+offset probes on the release checklist, ping serverVersion/openSubsonic population."
     status: verified
-    support: 0.75
+    support: 0.8
     evidence: [../../raw/sessions/2026-12-28-session-2026-12-28-174359.md]
-    reviewed: 2026-12-28
+    reviewed: 2026-12-29
     last_checked: 2026-12-28
-files:
-  - ../../../fugue/src/subsonic/lists.rs
-  - ../../../fugue/src/subsonic/search.rs
-  - ../../../fugue/src/subsonic/params.rs
-  - ../../../fugue/src/subsonic/models.rs
-  - ../../../fugue/src/config.rs
-  - ../../../fugue/src/subsonic/mod.rs
-  - ../../../fugue/src/subsonic/response.rs
-  - ../../../fugue/src/cache/refresh.rs
-  - ../../../feishin/src/renderer/api/navidrome/navidrome-controller.ts
-  - ../../../feishin/src/renderer/api/subsonic/subsonic-controller.ts
-  - ../../../navidrome/server/auth.go
-  - ../../../navidrome/persistence/user_repository.go
+files: [../../../fugue/src/subsonic/lists.rs, ../../../fugue/src/subsonic/search.rs, ../../../fugue/src/subsonic/params.rs, ../../../fugue/src/subsonic/models.rs, ../../../fugue/src/config.rs, ../../../fugue/src/subsonic/mod.rs, ../../../fugue/src/subsonic/response.rs, ../../../fugue/src/cache/refresh.rs, ../../../feishin/src/renderer/api/navidrome/navidrome-controller.ts, ../../../feishin/src/renderer/api/subsonic/subsonic-controller.ts, ../../../navidrome/server/auth.go, ../../../navidrome/persistence/user_repository.go]
 ---
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # Fugue fork investigation (2026-12-28)
 

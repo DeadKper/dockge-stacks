@@ -4,15 +4,17 @@ type: decision-support
 topic: music
 tags: [navidrome, lldap, authelia, comparison, phase5]
 updated: 2026-12-29
-summary: Side-by-side of the two viable paths for authenticating navidrome against lldap. SUPERSEDED 2026-12-29 (evening): path A was selected, then DECLINED after the fork's auth model was read from source — LDAP-backed users lose Subsonic token + p= auth (fork clears their stored password by design), so the 3-user stack gains little vs the fork-maintenance cost. D1 final = status quo (local users); revisit only if password rotation becomes a real pain.
+summary: "Side-by-side of the two viable paths for authenticating navidrome against lldap. SUPERSEDED 2026-12-29 (evening): path A was selected, then DECLINED after the fork's auth model was read from source — LDAP-backed users lose Subsonic token + p= auth (fork clears their stored password by design), so the 3-user stack gains little vs the fork-maintenance cost. D1 final = status quo (local users); revisit only if password rotation becomes a real pain."
 sources: [../raw/music/2026-12-29-ldap-pivot-no-native-ldap-paths-oidc-plugin-0-66-0-upstream.md]
 claims:
   - id: x1
     text: "Service identities (fiestas admin creds, music-cleanup env, fugue-internal) stay LOCAL navidrome users in both paths — D2 taken 2026-12-29; LDAP is for human logins only."
     status: user-stated
-    support: 1.0
+    support: 1
     evidence: ["user answer 2026-12-29: 'Keep local users (Recommended)'"]
+    reviewed: 2026-12-29
 ---
+
 
 # Path comparison
 
