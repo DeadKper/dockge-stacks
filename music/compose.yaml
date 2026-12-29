@@ -24,6 +24,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       Library__DownloadPath: /app/downloads
+      Library__MappingsPath: /config/.mappings.json
       Subsonic__Url: http://navidrome:4533
       Subsonic__AdminUsername: ${ADMIN_USER}
       Subsonic__AdminPassword: ${ADMIN_PASSWORD}
@@ -51,6 +52,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       Library__DownloadPath: /app/downloads
+      Library__MappingsPath: /config/.mappings.json
       Subsonic__Url: http://navidrome:4533
       Subsonic__AdminUsername: ${ADMIN_USER}
       Subsonic__AdminPassword: ${ADMIN_PASSWORD}
