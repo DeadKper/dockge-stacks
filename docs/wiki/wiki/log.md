@@ -155,3 +155,10 @@
 - Orphans: 3 · raw backlog: 1
 - Contradiction checks: 0 · duplicate candidates: 0
 
+## [2026-12-29] capture | 5 insights (tool)
+- Raw: raw/sessions/2026-12-29-session-2026-12-29-034135.md
+- Filed 0 · reinforced 0 · review 0 · rejected 5
+
+## [2026-12-29] finalize | Rank-anchor landing bugs (cover-cap title fallback, self-titled album zeroing) + probe-port gotcha; v0.2.2-music.3 state
+- Updated: music/fugue-ranked-search3-merges.md
+

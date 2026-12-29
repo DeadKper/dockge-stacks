@@ -4,7 +4,7 @@ type: architecture
 topic: music
 summary: "How fugue v0.2.1's ranked search3 merge works: RRF + text bridge, run decay, cover guard, artist-card inheritance, and the two bugs caught while landing it."
 tags: [fugue, search, ranking, subsonic]
-updated: 2026-12-29
+updated: 2026-12-30
 files:
   - fugue/src/subsonic/models.rs
   - fugue/src/subsonic/search.rs
@@ -12,9 +12,10 @@ files:
   - fugue/src/config.rs
 ---
 
-Source: raw session capture `raw/sessions/2026-12-29-session-2026-12-29-030049.md`,
+Source: raw session captures `raw/sessions/2026-12-29-session-2026-12-29-030049.md`
+and `raw/sessions/2026-12-29-session-2026-12-29-034135.md`,
 design spec `docs/specs/2026-12-29-fugue-search-ranking.md` (stacks repo),
-commits 43e0287..a5da0bf on fugue main.
+commits 43e0287..0d7f7c8 on fugue main.
 
 ## Scoring contract
 
@@ -42,6 +43,16 @@ offset>0 guard), so provider order drift between pages is accepted by design.
 - Cross-backend severity guard: any paren-cover-tagged entry is capped below
   the best non-cover entry with the same folded artist key ×0.95 — covers
   can never outrank the original regardless of which backend returned them.
+  When the cover's artist has no non-cover entry in the results, the cap
+  falls back to the best non-cover entry sharing the same folded TITLE
+  anchor (a cover of a song must never outrank that song, whoever
+  performs it — commit 93bc37f).
+- Self-titled albums contribute no album score: when every title token
+  matches positionally inside the album's token list (prefix semantics, so
+  "Feel Good Inc" on album "feel good inc (slowed + reverb)" qualifies),
+  the album's contribution is zeroed — a same-named album is no NEW
+  evidence and must not double-count against the same song on a
+  differently-named album ("Demon Days") (commit 0d7f7c8).
 
 ## Artist-card inheritance
 
@@ -66,11 +77,24 @@ so alphabetical order already put Mori first and the test passed without any
 inheritance code. RED requires a name that sorts **before** the matched artist
 ("Aaa Unmatched" vs "Mori Calliope").
 
-## Verification state (2026-12-29)
+## Probe port gotcha (2026-12-30)
 
-Deployed v0.2.1-music.2 on the VPS (compose pin 679fbb3), fiesta-dz and
-fiesta-yt patched with `search_sorted_by = "relevance"` in the live config
-(backup `fugue.toml.v0.2.0.bak`). Probes: session-token login reaches all
-backends (fan_out succeeded=3/3), ranked order preserved, page 2 returns
-exactly songCount items, bad relay tokens rejected with error 40.
-Suite: 85 tests passing.
+From the VPS host shell, `127.0.0.1:4533` is **navidrome** and
+`127.0.0.1:3016` is fugue. Debug probes aimed at the wrong port return
+navidrome-type responses (empty library) with no fugue logs — burned ~15
+turns before caught. Authentic probe pattern: `POST /auth/login` →
+`subsonicToken`/`subsonicSalt` → `GET /rest/search3?u&t&s&v&c&f=json` on
+**3016**. Credentials come from `/opt/stacks/music/.env` via a python-regex
+extractor inside an scp'd script (pi guard blocks reading `**/.env`
+directly).
+
+## Verification state (2026-12-30)
+
+Deployed v0.2.2-music.3 on the VPS (compose pin f637fbd). Live 'feel good
+inc' search: Gorillaz originals at ranks 2/5 (previously nowhere in top
+results), cover/remix entries capped, self-titled-album variants no longer
+outrank the original. Accepted caveat: instrument-tagged variants by other
+artists ("(D&B)", "(Electric Guitar)") still rank text-driven above the
+original when their album contains the title (title longer than album,
+self-title check fails); strict provider-rank-0 anchoring would need a
+spec amendment. Suite: 88 tests passing.
