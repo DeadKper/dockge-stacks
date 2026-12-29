@@ -105,29 +105,35 @@ verified; navidrome defaults `false`):
   ranked snapshot per query (TTL), which is NOT built now — revisit if
   users report page-boundary duplicates.
 
-### Same-artist clustering (the Gorillaz case)
+### Same-artist proximity decay (the Gorillaz case), NOT hard clustering
 
  fiesta-yt's list is `Feel Good Inc. → Clint Eastwood → DARE` — provider-
- related Gorillaz tracks that must not be displaced by other backends'
- covers/remixes of the same title.
+related Gorillaz tracks adjacent in the provider's own list.
+
+User correction (round 2): this is NOT hard clustering. It must never lift a
+group of songs wholesale, and it must never block independent strong matches
+from other artists (e.g. `feed the machine` — Poor Man's Poison is the most
+popular, but other artists' versions must still surface; only the backend's
+own adjacency tells us the provider grouped them).
 
 - Grouping key: `artist_key()` only (artistIds differ per backend; the key
   folds spellings cross-backend).
-- Process items in descending pre-clustering score order. The first entry of
-  a new group whose score ≥ 0.8 × the global best score anchors the group.
-- Group member score = `max(own token score, anchor score) × 0.85^(group_rank)`
-  — the max keeps a strong member from outranking its anchor (both decay
-  from the anchor's basis), and the group stays clustered behind the anchor
-  in anchor-order.
-- Title containing anchor title + `(cover|remix|feat|live)` (case-insensitive)
-  → additional ×0.8 decay. Review note: user locked `cover|remix`;
-  `feat|live` is an extension kept because fiesta-dz's own list for
-  `feel good inc` ranked covers AND vocal variants below the original —
-  trim to `cover|remix` if the extra decay feels wrong in practice.
+- Decay applies ONLY within a single backend's contiguous run: when a
+  backend returned same-artist entries adjacent in its own list, entries
+  after the first in that run get `own token score × 0.85^(run_position)`
+  — a per-item penalty proportional to how close the backend placed them,
+  never a group lift. The item's own token score stays the basis, so an
+  independently strong match from another artist still outranks decayed
+  neighbors.
+- Cross-backend: no decay between backends — a dz entry with a great token
+  match is never penalized because yt also returned that artist.
+- Cover/remix sink: title containing the run anchor's title plus
+  `(cover|remix)` (case-insensitive) → additional ×0.8 decay. `feat|live`
+  dropped per round-2 review (user locked cover|remix).
 - The artist name's own token match adds a bonus to both song and the artist
-  card; artist cards also inherit `0.6 × best song score` from their group,
-  so `Feel Good Inc` lifts the Gorillaz artist card in Feishin's combined
-  search view (the phone case).
+  card; artist cards also inherit `0.6 × best song score` from their
+  strongest song, so `Feel Good Inc` lifts the Gorillaz artist card in
+  Feishin's combined search view (the phone case).
 
 ### Merge ordering and ties
 
@@ -175,7 +181,7 @@ config sprawl.
 
 1. `cargo test` — unit tests in the new relevance module: Levenshtein
    (`eastwod`/`eastwood` = 0.875, `light`/`ligth` after folding = 1.0),
-   field multipliers, position decay ordering, same-artist clustering,
+   field multipliers, position decay ordering, same-artist proximity decay (within-backend contiguous runs only),
    cover extra-decay, tie-break chain, `search_sorted_by=false` bypass,
    artist-card inheritance (0.6 × best song score).
 2. Local mock probe: two mock backends, one relevance-ordered, one not;
