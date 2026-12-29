@@ -41,7 +41,10 @@ services:
     networks: [music-internal]
 
   fiesta-yt:
-    image: ghcr.io/v1ck3s/octo-fiesta:v0.12
+    # patched build: search query = YT link/videoId resolves that exact video
+    # (auto-rebuilt daily against upstream by DeadKper/octo-fiesta-yturl-image;
+    # upstream PR pending). fiesta-dz stays on upstream.
+    image: ghcr.io/deadkper/octo-fiesta-yturl:20261229
     container_name: fiesta-yt
     restart: unless-stopped
     environment:
