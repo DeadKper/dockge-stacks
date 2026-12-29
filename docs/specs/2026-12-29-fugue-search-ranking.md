@@ -48,18 +48,20 @@ token_match_bonus = Σ over (query_token, field_word) pairs:
 
 similarity:
   1.0                       exact match after folding (normalize()/artist_key())
-  matched_chars/total_chars  user-locked ratio: per-character match count
-                             between query token and field word, divided by the
-                             longer token's length (transpositions like
-                             light/ligth score 1.0; scrambled words also score
-                             high — accepted trade-off, user's choice)
+  a 0..1 similarity  the ONLY contract: any reasonable per-pair algorithm
+                     returning [0, 1]; the score multiplies it
+                     (`token_score × sim × field_mult`). The user's 7/8
+                     example was illustrative, not a locked formula.
+                     Chosen algorithm: Levenshtein ratio
+                     (`1 − dist/max_len`) — transposition-aware via
+                     Damerau extension (~2 lines) if needed later;
+                     `light`/`ligth` = 0.8 (Damerau) / 0.6 (plain)
   0                          below threshold 0.5
 
-Reconciliation note (review round 1): classic Levenshtein was considered and
-rejected — it scores a transposition dist 2 (0.6), contradicting the locked
-user formula and the light/ligth acceptance test. If transposition-strictness
-is ever needed, Damerau-Levenshtein (0.8 for light/ligth) is the upgrade path;
-~2 extra lines in the same module.
+Reconciliation (review round 2): the user's 7/8 was an example; the contract
+is "algorithm returns 0..1, used as the scoring distance multiplier".
+Damerau-Levenshtein chosen (handles transpositions, the common typo class);
+plain Levenshtein acceptable as v1.
 
 field_mult: title 1.0 (any similarity < 1.0 → ×0.9), artist 0.8, album 0.5
 ```
