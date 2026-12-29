@@ -162,3 +162,11 @@
 ## [2026-12-29] finalize | Rank-anchor landing bugs (cover-cap title fallback, self-titled album zeroing) + probe-port gotcha; v0.2.2-music.3 state
 - Updated: music/fugue-ranked-search3-merges.md
 
+## [2026-12-29] capture | 5 insights (tool)
+- Raw: raw/sessions/2026-12-29-session-2026-12-29-105002.md
+- Filed 2 · reinforced 0 · review 0 · rejected 3
+
+## [2026-12-29] finalize | v0.2.3 ranking revision: stale-formula correction, pair-matching contract, OSA-simulation gotcha; sweep payloads persisted under raw/music
+- Updated: gotchas/ranking-simulations-need-real-osa.md
+- Updated: music/fugue-ranked-search3-merges.md
+
