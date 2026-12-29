@@ -42,14 +42,25 @@ a live-shaped merge — user-div, additive, multiplicative, pure RRF, RRF+text;
 the four losers and their numbers are in the raw session capture):
 
 ```
-final = weight_norm / (rrf_k + rank) + text_score / text_bridge_div
+rrf_scale = (weight_norm + search_boost) / rrf_k
+final     = rrf_scale / (1 + rank) + text_score / text_bridge_div
 
-weight_norm = weight / max_weight        (heaviest backend = 1.0)
-rank        = item's index in the backend's own list (0-based)
+weight_norm   = weight / max_weight        (heaviest backend = 1.0)
+search_boost  = per-backend additive numerator boost (default 0)
+rank          = item's index in the backend's own list (0-based)
 ```
 
-- Position is a reciprocal, not an exponential: rank 0 = 1/k, rank 10 = 1/(k+10),
-  rank 50 = 1/(k+50) — each rank down is worth less, smoothly, never zero.
+CORRECTED 2026-12-30 (implementation review): the originally-specified shape
+`weight_norm / (rrf_k + rank)` was never what shipped — the binary computes
+`rrf_scale / (1 + rank)` with `rrf_scale = weight_norm / rrf_k` (models.rs),
+then `search_boost` joins the numerator (plan 2026-12-30 Step 1). Recomputed
+worked rows under the shipped shape: yt (w5/15, k=10) rank1 = 0.333/10/2 =
+0.0167 + text; rank3 = 0.333/10/4 = 0.0083 + text. The `clint eastwod`
+acceptance conclusion survives the correction.
+
+- Position is a reciprocal, not an exponential: rank 0 = w/k, rank 10 =
+  w/(11k), rank 50 = w/(51k) — each rank down is worth less, smoothly, never
+  zero.
   Position is meaningful at every depth (rank 50 still carries ~1/6 of rank 0's
   order value, unlike exponential decay's cliff).
 - Weight is orthogonal to position: it scales the whole order term, so a

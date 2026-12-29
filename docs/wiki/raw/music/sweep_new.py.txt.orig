@@ -1,0 +1,95 @@
+# Sweep with the NEW pair-based math + code decay shape, at live defaults
+# k=10/div=10 (VPS fugue.toml has no [scoring] section), boosts {dz:4,yt:2}.
+# Replicates: field_score_with_floor (consuming pairs, position_penalty
+# 0.85), initialism at fuzzy_mult, artist_floor 0.85, symmetric self-title.
+import json, re, functools, difflib, sys
+def fold(s):
+    out=[]
+    for c in s.lower():
+        if c.isalnum() or c==' ': out.append(c)
+        elif c=='&': out.append(' and ')
+    return ''.join(out)
+def tokenize(s):
+    toks=[t for t in re.split(r"[\s\-/,\.]+", s) if t]
+    return [fold(t).strip() for t in toks if fold(t).strip()]
+def ratio(a,b): return difflib.SequenceMatcher(None,a,b).ratio()
+def sim(q,w):
+    q,w=fold(q).strip(),fold(w).strip()
+    return 1.0 if q==w else ratio(q,w)
+def pair_score(qt,w,fuzzy=0.9,init_min=2):
+    q,w=fold(qt).strip(),fold(w).strip()
+    if q==w: return 1.0
+    ql=[c for c in q if c.isalnum()]
+    if len(ql)>=init_min and len(ql)<len(w):
+        wi=iter(w); m=0
+        for qc in ql:
+            for wc in wi:
+                if wc==qc: m+=1; break
+        if m==len(ql): return fuzzy
+    return ratio(q,w)*fuzzy
+def raw_score(qt,w,init_min=2):
+    q,w=fold(qt).strip(),fold(w).strip()
+    if q==w: return 1.0
+    ql=[c for c in q if c.isalnum()]
+    if len(ql)>=init_min and len(ql)<len(w):
+        wi=iter(w); m=0
+        for qc in ql:
+            for wc in wi:
+                if wc==qc: m+=1; break
+        if m==len(ql): return fuzzy_raw_marker()
+    return ratio(q,w)
+def fuzzy_raw_marker(): return 0.95  # placeholder; actual floor gate uses raw sim pre-discount
+def field_score(field, toks, mult, floor, artist=False):
+    if not field: return 0.0
+    words=tokenize(field)
+    if not words or not toks: return 0.0
+    cands=[]
+    for i,qt in enumerate(toks):
+        for j,w in enumerate(words):
+            raw=sim(qt,w)
+            if raw>=floor:
+                ps=pair_score(qt,w)
+                pos=ps*(0.85**abs(i-j))
+                cands.append((pos,i,j))
+    cands.sort(key=lambda x:-x[0])
+    ut=set(); uw=set(); s=0.0; n=0
+    for sc,i,j in cands:
+        if n>=3: break
+        if i in ut or j in uw: continue
+        ut.add(i); uw.add(j); s+=sc; n+=1
+    return s*mult
+def text_score(title,artist,album,toks):
+    t=field_score(title,toks,1.0,0.5)
+    a=field_score(artist,toks,0.8,0.85)
+    al=field_score(album,toks,0.5,0.5)
+    tt,at=tokenize(title),tokenize(album)
+    short,lng=(tt,at) if len(tt)<=len(at) else (at,tt)
+    selft=short and lng and all(sim(x,y)>=0.5 for x,y in zip(short,lng))
+    return t+a+(0.0 if selft else al)
+def main(dzpath,ytpath):
+    dz=json.load(open(dzpath))['subsonic-response']['searchResult3']['song']
+    yt=json.load(open(ytpath))['subsonic-response']['searchResult3']['song']
+    toks=["feel","good","inc"]
+    items=[]
+    for r,s in enumerate(dz):
+        txt=text_score(s.get('title',''),s.get('artist',''),s.get('album',''),toks)
+        items.append((1,10,txt,r,s))
+    for r,s in enumerate(yt):
+        txt=text_score(s.get('title',''),s.get('artist',''),s.get('album',''),toks)
+        items.append((2,5,txt,r,s))
+    # boosts: nav(0)=5 n/a (no nav payload), dz=4, yt=2
+    sc=[]
+    for idx,w,txt,r,s in items:
+        boost = 4.0 if idx==1 else 2.0
+        f=((w/15)+boost)/10/(1+r)+txt/10
+        sc.append((f,idx,r,s))
+    def cmp(a,b):
+        if abs(a[0]-b[0])>1e-12: return -1 if a[0]>b[0] else 1
+        wa=10 if a[1]==1 else 5; wb=10 if b[1]==1 else 5
+        if wa!=wb: return -1 if wa>wb else 1
+        return -1 if a[2]<b[2] else 1
+    sc.sort(key=functools.cmp_to_key(cmp))
+    for f,idx,r,s in sc[:8]:
+        print(f"final={f:.4f} {'dz' if idx==1 else 'yt'}-r{r} | {s.get('title')} | {s.get('artist')}")
+if __name__=="__main__":
+    main(sys.argv[1],sys.argv[2])

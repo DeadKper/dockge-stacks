@@ -19,13 +19,25 @@ commits 43e0287..0d7f7c8 on fugue main.
 
 ## Scoring contract
 
-Final score = `weight_norm / (rrf_k + rank) + text_score / text_bridge_div`,
-where rank is the item's 0-based index in the backend's own list and
-`weight_norm = weight / max_weight`. The text score sums per-field
-(title ×1.0, artist ×0.8, album ×0.5) best token-pair contributions capped at
-`pair_cap_per_field`, uses Damerau-Levenshtein ratio with dedup-style folding,
-filters below `similarity_floor`, and discounts sub-exact matches by
-`fuzzy_mult`. Defaults: rrf_k 10, text_bridge_div 10.
+CORRECTED 2026-12-30 (plan 2026-12-30-fugue-ranking-revision): the shipped
+binary computes `rrf_scale = (weight_norm + search_boost) / rrf_k`, then
+`final = rrf_scale / (1 + rank) + text_score / text_bridge_div` — NOT the
+originally documented `weight_norm / (rrf_k + rank)` shape (that shape was
+never implemented; the spec carried the same stale formula, now fixed).
+`search_boost` is a per-backend additive numerator knob (default 0; None-
+sorted backends gain a flat `boost / rrf_k` additive term — rank carries no
+signal there).
+
+The text score (v0.2.3 pair-based rewrite) matches CONSUMING positional
+pairs: each (query-token, field-word) pair scores
+`similarity × position_penalty^|i − j|`, each token and word consumed at
+most once, top `pair_cap_per_field` summed. An initialism rule
+(letters-in-order subsequence, `fbk` ⊑ `fubuki`, min-chars 2) matches at
+`fuzzy_mult` exactly once; the artist field has its own stricter floor
+(`artist_floor` 0.85 — dist-1 coincidences like `good`↔`god` 0.75 rejected).
+Self-titled-album zeroing is SYMMETRIC (title ⊆ album and title ⊇ album
+both zero the album contribution). Defaults: rrf_k 10, text_bridge_div 10,
+position_penalty 0.85.
 
 The ranked path engages **only when a backend declares
 `search_sorted_by = "relevance"`** in fugue.toml; `none`-only configs keep the
