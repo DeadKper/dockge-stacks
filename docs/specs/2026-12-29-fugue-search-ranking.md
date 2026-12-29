@@ -169,6 +169,8 @@ own adjacency tells us the provider grouped them).
 
 ### Config
 
+Per-backend sort expectation:
+
 ```toml
 [backends.navidrome]
 # ...existing...
@@ -178,10 +180,28 @@ search_sorted_by = "none"        # default: none | relevance
 search_sorted_by = "relevance"
 ```
 
-Only this knob is configurable. All decay constants (0.85, 0.9/0.8/0.5 field
-mults, 0.5 similarity floor, 0.8 anchor threshold, 0.6 artist propagation)
-are hardcoded constants in the relevance module — tunable later in code, not
-config sprawl.
+All scoring constants are configurable under `[scoring]` (user decision,
+round 3) so tuning needs no code rewrite:
+
+```toml
+[scoring]
+position_decay = 0.85            # per-rank multiplier for relevance backends
+similarity_floor = 0.5           # below this, a token contributes 0
+fuzzy_mult = 0.9                 # title similarity < 1.0
+title_mult = 1.0
+artist_mult = 0.8
+album_mult = 0.5
+proximity_decay = 0.85           # same-artist contiguous run, per position
+cover_sink = 0.8                 # extra multiplier for (cover|remix) titles
+cover_cap_fraction = 0.95        # cover final score <= anchor original × this
+artist_card_inherit = 0.6        # artist card gets best-song-score × this
+token_score = 1.0                # per query token
+pair_cap_per_field = 2           # best-N token/word pairs counted per field
+```
+
+Every key has a default equal to the value shown; an absent `[scoring]`
+section is valid. Unknown keys are rejected at load (typo protection). The
+weight itself stays per-backend (`backends.<name>.weight`) as today.
 
 ## Acceptance
 
