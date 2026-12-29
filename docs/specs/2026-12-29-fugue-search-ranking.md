@@ -41,15 +41,27 @@ Per merged item (song or artist):
 ```text
 score = provider_position_score + token_match_bonus
 
+token_score = 1.0 per query token (normalized unit)
 token_match_bonus = Σ over (query_token, field_word) pairs:
-    token_score × similarity × field_mult
+    token_score × similarity × field_mult, capped at the best 2 pairs
+    per field (a 40-word bio must not outscore a 3-token title)
 
 similarity:
-  1.0                exact match after folding (normalize()/artist_key())
-  1 − dist/max_len   Levenshtein ratio (implemented in fugue, no dep)
-  0                  below threshold 0.5
+  1.0                       exact match after folding (normalize()/artist_key())
+  matched_chars/total_chars  user-locked ratio: per-character match count
+                             between query token and field word, divided by the
+                             longer token's length (transpositions like
+                             light/ligth score 1.0; scrambled words also score
+                             high — accepted trade-off, user's choice)
+  0                          below threshold 0.5
 
-field_mult: title 1.0 (fuzzy ×0.9), artist 0.8, album 0.5
+Reconciliation note (review round 1): classic Levenshtein was considered and
+rejected — it scores a transposition dist 2 (0.6), contradicting the locked
+user formula and the light/ligth acceptance test. If transposition-strictness
+is ever needed, Damerau-Levenshtein (0.8 for light/ligth) is the upgrade path;
+~2 extra lines in the same module.
+
+field_mult: title 1.0 (any similarity < 1.0 → ×0.9), artist 0.8, album 0.5
 ```
 
 - Fuzzy example from user: `eastwod` vs `eastwood` → 7/8 chars →
@@ -67,11 +79,29 @@ For backends configured `search_sorted_by = relevance` (fiesta-dz, fiesta-yt —
 verified; navidrome defaults `false`):
 
 - Position score decays per rank: `provider_position_score = base × 0.85^rank`
-  (rank 0-based). The provider's #1 stays effectively first; rank 10+ is far
-  below any multi-token match.
-- `base` = backend weight × constant so weights compare across backends.
+  (rank 0-based). The provider's #1 stays effectively first.
+- `base` = backend weight × 10 (worked calibration: dz w10 rank 0 = 100;
+  rank 10 = 19.7; a 3-token exact title match = 3.0). Provider rank always
+  dominates token bonus for relevance backends — token bonus exists to
+  break ties and lift cross-backend duplicates, never to reorder a sorted
+  provider's head of list.
 - For `search_sorted_by = false` backends: no position score; token bonus
   only.
+
+### Pagination interaction (review round 1 addition)
+
+- Fugue always fetches the backend prefix `0..min(offset+count, 1000)` —
+  the existing prefix-window mechanics already do this; ranked position
+  decay requires rank = index in the backend's FULL list, never a mid-list
+  offset. Restated here as a hard rule so a planner cannot regress it.
+- Ranked output is computed over the full merged prefix, then sliced
+  `[offset, offset+count)` for the client.
+- Cache semantics: ranked searches (any offset) bypass search_cached (the
+  existing cache-skip rule). Consequence, accepted explicitly: page 2
+  re-fetches live backend data, so provider order drift between requests
+  can duplicate/drop items across pages. Stability would require a cached
+  ranked snapshot per query (TTL), which is NOT built now — revisit if
+  users report page-boundary duplicates.
 
 ### Same-artist clustering (the Gorillaz case)
 
@@ -79,12 +109,19 @@ verified; navidrome defaults `false`):
  related Gorillaz tracks that must not be displaced by other backends'
  covers/remixes of the same title.
 
-- After an anchor establishes an artist (entry score ≥ 0.8 × best-so-far),
-  later entries with the same `artistId`/`artist_key` get
-  `score × 0.85^(group_rank)` instead of independent scoring — the group
-  stays clustered behind the anchor.
+- Grouping key: `artist_key()` only (artistIds differ per backend; the key
+  folds spellings cross-backend).
+- Process items in descending pre-clustering score order. The first entry of
+  a new group whose score ≥ 0.8 × the global best score anchors the group.
+- Group member score = `max(own token score, anchor score) × 0.85^(group_rank)`
+  — the max keeps a strong member from outranking its anchor (both decay
+  from the anchor's basis), and the group stays clustered behind the anchor
+  in anchor-order.
 - Title containing anchor title + `(cover|remix|feat|live)` (case-insensitive)
-  → additional ×0.8 decay (covers sink below originals within the group).
+  → additional ×0.8 decay. Review note: user locked `cover|remix`;
+  `feat|live` is an extension kept because fiesta-dz's own list for
+  `feel good inc` ranked covers AND vocal variants below the original —
+  trim to `cover|remix` if the extra decay feels wrong in practice.
 - The artist name's own token match adds a bonus to both song and the artist
   card; artist cards also inherit `0.6 × best song score` from their group,
   so `Feel Good Inc` lifts the Gorillaz artist card in Feishin's combined
@@ -101,6 +138,12 @@ verified; navidrome defaults `false`):
 - Cross-backend duplicate songs dedup first (existing `dedup_by_raw_id`),
   keeping the higher-weight backend's entry; the survivor's score is the max
   of the collapsed entries'.
+- Tie-break 1 (weight) note: for relevance backends weight already sits in
+  `base`, so the tie-break mostly governs non-sorted backends and exact
+  cross-backend ties. Worked example: yt w5 rank 0 (score 50, base=5×10)
+  vs dz w10 token-bonus-only entry scoring 3.0 → yt wins on score, weight
+  tie-break never reached; two non-sorted entries both at 3.0 → weight
+  (15 vs 10) decides; identical weights → toml order.
 
 ### Artists section
 
@@ -131,7 +174,8 @@ config sprawl.
 1. `cargo test` — unit tests in the new relevance module: Levenshtein
    (`eastwod`/`eastwood` = 0.875, `light`/`ligth` after folding = 1.0),
    field multipliers, position decay ordering, same-artist clustering,
-   cover extra-decay, tie-break chain, `search_sorted_by=false` bypass.
+   cover extra-decay, tie-break chain, `search_sorted_by=false` bypass,
+   artist-card inheritance (0.6 × best song score).
 2. Local mock probe: two mock backends, one relevance-ordered, one not;
    merged order respects position decay for the first, token scoring for
    the second, tie broken by toml order.
