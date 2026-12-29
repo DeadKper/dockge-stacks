@@ -60,6 +60,28 @@ rank        = item's index in the backend's own list (0-based)
   ~0.1-0.4, three full tokens ≈ 0.3 with default div 10), but a clearly
   stronger match can cross backends (typo `clint eastwod` → fuzzy yt entry
   0.261 beats a dz rank-0 weak coincidence 0.167).
+### Text score definition (review round 5 addition)
+
+```
+text_score = Σ over fields: min(field_pairs, pair_cap_per_field)
+                       × token_score × field_mult × similarity
+             then × proximity_decay^run_position   (same-artist adjacency only)
+             then × cover_sink                     (if title matches (cover|remix))
+```
+
+- Fields and multipliers: title `title_mult`, artist `artist_mult`, album
+  `album_mult`; similarity < 1.0 on a title additionally ×`fuzzy_mult`.
+- `similarity` = Damerau-Levenshtein ratio, `1 − dist/max_len` with
+  transposition counting as dist 1 — the 0..1 scoring multiplier (user
+  decision: contract-based, algorithm ours). `eastwod`→`eastwood` ≈ 0.875;
+  `light`/`ligth` = 0.8.
+- `pair_cap_per_field`: at most the best N token/word pairs per field count
+  toward the sum (a 40-word bio cannot outscore a 3-token title).
+- The artist name's own token match contributes through the artist field of
+  songs and directly for artist cards (the "artist relevance bonus").
+- Proximity and cover modifiers apply BEFORE the `/text_bridge_div`
+  division — the acceptance table's `2.16 = 2.7 × 0.8` is this composition.
+
 - `rrf_k` and `text_bridge_div` are the two order-vs-relevance dials:
   raise `text_bridge_div` to trust provider order more; lower it to let text
   matching reorder more aggressively.
@@ -72,8 +94,8 @@ weight_norm 1.0/0.67/0.33, rrf_k 10, bridge div 10):
 | yt rank0 original (text 3.0) | 0.33/10 + 0.30 | 0.333 |
 | dz rank0 same song (text 3.0) | 0.67/10 + 0.30 | 0.367 — dedup keeps dz slot |
 | yt rank1 related artist (text 1.5) | 0.33/11 + 0.15 | 0.180 |
-| dz rank1 cover (text 2.16 = 2.7 × cover_sink 0.8) | 0.67/11 + 0.216 | 0.277, capped below anchor |
-| nav rank0 perfect (text 3.0) | 1.0/10 + 0.30 | 0.400 |
+| dz rank1 cover (text 2.16; 2.7 = exact title tokens 3.0 minus the `(Metal Cover)` suffix breaking one pair) | 0.67/11 + 0.216 | 0.277, capped below anchor |
+| nav rank0 perfect (text 3.0, `search_sorted_by=none`) | no rank term + 0.30 | 0.300 |
 | yt rank3 fuzzy `clint eastwod` (text 2.36) | 0.33/13 + 0.236 | 0.261 — beats dz rank0 weak 0.167 |
 
 ### Pagination interaction (review round 1 addition)
@@ -118,10 +140,12 @@ own adjacency tells us the provider grouped them).
   dropped per round-2 review (user locked cover|remix).
 - Severity guard (user, round 3): the penalty must never be so severe that
   covers/remixes from other backends rank ABOVE the anchor artist's own
-  original. Guard: a cover-tagged entry's final score is capped below the
-  anchor's original's score (cap = anchor original's score × 0.95), so
-  covers can never leapfrog the artist's true original regardless of which
-  backend they came from.
+  original. Guard (round-5 fix, applies cross-backend): ANY entry whose
+  title contains `(cover|remix)` (case-insensitive) is tagged as a cover
+  independent of runs, and its final score is capped below the best-scoring
+  non-cover entry with the same `artist_key()` — cap = that entry's score ×
+  `cover_cap_fraction` (0.95). A dz cover with no same-artist run is still
+  capped against the yt/nav original of the same artist.
 - The artist name's own token match adds a bonus to both song and the artist
   card; artist cards also inherit `0.6 × best song score` from their
   strongest song, so `Feel Good Inc` lifts the Gorillaz artist card in
@@ -138,12 +162,13 @@ own adjacency tells us the provider grouped them).
 - Cross-backend duplicate songs dedup first (existing `dedup_by_raw_id`),
   keeping the higher-weight backend's entry; the survivor's score is the max
   of the collapsed entries'.
-- Tie-break 1 (weight) note: for relevance backends weight already sits in
-  `base`, so the tie-break mostly governs non-sorted backends and exact
-  cross-backend ties. Worked example: yt w5 rank 0 (score 50, base=5×10)
-  vs dz w10 token-bonus-only entry scoring 3.0 → yt wins on score, weight
-  tie-break never reached; two non-sorted entries both at 3.0 → weight
-  (15 vs 10) decides; identical weights → toml order.
+- Tie-break 1 (weight) note: under RRF+text, weight already scales the
+  order term, so the tie-break mostly governs exact cross-backend ties.
+  Worked example: yt rank0 (0.333) vs dz rank0 same text (0.367) → score
+  decides, weight never reached; two entries with equal final score from
+  different weights are impossible unless text differs to cancel it —
+  when final scores tie exactly, weight decides; identical weights →
+  toml order; identical toml position → arrival rank.
 
 ### Artists section
 
@@ -196,7 +221,7 @@ weight itself stays per-backend (`backends.<name>.weight`) as today.
 1. `cargo test` — unit tests in the new relevance module: Levenshtein
    (`eastwod`/`eastwood` = 0.875, `light`/`ligth` after folding = 1.0),
    field multipliers, RRF order-term ranking, same-artist proximity decay (within-backend contiguous runs only),
-   cover extra-decay, tie-break chain, `search_sorted_by=false` bypass,
+   cover extra-decay, tie-break chain, unsorted-backend text-only contribution (`search_sorted_by=none`),
    artist-card inheritance (0.6 × best song score).
 2. Local mock probe: two mock backends, one relevance-ordered, one not;
    merged order respects RRF position for the first, text scoring for
