@@ -80,7 +80,9 @@ text_score = Σ over fields: min(field_pairs, pair_cap_per_field)
 - The artist name's own token match contributes through the artist field of
   songs and directly for artist cards (the "artist relevance bonus").
 - Proximity and cover modifiers apply BEFORE the `/text_bridge_div`
-  division — the acceptance table's `2.16 = 2.7 × 0.8` is this composition.
+  division (fleet review: the earlier `2.16 = 2.7 × 0.8` row omitted the
+  proximity multiplier a rank-1 in-run cover necessarily carries; corrected
+  to 2.7 × 0.85 × 0.8 = 1.836, final 0.2445).
 
 - `rrf_k` and `text_bridge_div` are the two order-vs-relevance dials:
   raise `text_bridge_div` to trust provider order more; lower it to let text
@@ -94,7 +96,8 @@ weight_norm 1.0/0.67/0.33, rrf_k 10, bridge div 10):
 | yt rank0 original (text 3.0) | 0.33/10 + 0.30 | 0.333 |
 | dz rank0 same song (text 3.0) | 0.67/10 + 0.30 | 0.367 — dedup keeps dz slot |
 | yt rank1 related artist (text 1.5) | 0.33/11 + 0.15 | 0.180 |
-| dz rank1 cover (text 2.16; 2.7 = exact title tokens 3.0 minus the `(Metal Cover)` suffix breaking one pair) | 0.67/11 + 0.216 | 0.277, capped below anchor |
+| dz rank1 cover, WITHIN same-artist run (text 2.7 × proximity 0.85 × sink 0.8 = 1.836) | 0.67/11 + 0.1836 | 0.2445, capped below anchor |
+| dz rank1 cover, NO same-artist run (cross-backend fixture: sink does not apply, tag only drives cap) | 0.67/11 + 0.27 | 0.367 pre-cap, capped below anchor |
 | nav rank0 perfect (text 3.0, `search_sorted_by=none`) | no rank term + 0.30 | 0.300 |
 | yt rank3 fuzzy `clint eastwod` (text 2.36) | 0.33/13 + 0.236 | 0.261 — beats dz rank0 weak 0.167 |
 
