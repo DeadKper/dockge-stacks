@@ -1,97 +1,65 @@
 # Plan: YT star-to-library via `direct/` subtree
 
-**Date:** 2026-12-30
-**Status:** approved (C-refined: star/playlist-add pins to `direct/`)
-**Scope:** octo-fiesta patch (1 file + tests), cleanup.py (1 path check), compose (1 mount), deploy, verify
+**Design doc:** `docs/plans/2026-12-30-yturl-direct-library-design.md` (copy of the compass-exit doc)
+(rules and decision semantics live there; this plan links, not copies)
+**Status:** draft — pending reviewer cycle
+**Scope:** octo-fiesta patch (1 file + tests), cleanup.py (1 path check + test), compose (1 mount), deploy, verify
 **Non-goals:** no fugue changes, no new endpoints, no enumeration work (separate open issue)
 
-## Problem
+**Prereqs & assumptions:**
 
-Songs fetched by yturl-search play fine through fugue, but they only exist as
-fiesta catalog entries — ink-music can't playlist them (add no-ops) and no
-client sees them as library items. Root fix: put explicitly-fetched YT songs
-into navidrome's music folder so they become first-class library tracks.
-
-## Mechanism (verified in octo-fiesta source)
-
-- Every download carries `DownloadRequest` with `ForcePermanent`
-  (`BaseDownloadService.cs:591-593`).
-- `IsCacheDownload(request.ForcePermanent)` → `toCache` picks
-  `CachePath` vs `DownloadPath` (`BaseDownloadService.cs:683, L1038`).
-- Star (`SubSonicController.cs:1674-1769`) and playlist-add (`:2340-2360`)
-  already call `DownloadSongToPermanentAsync` / `PermanentizeCachedSongAsync`
-  → `ForcePermanent: true`. Plain stream-triggered downloads pass `false`.
-- `StarMode: DownloadAndFavorite` is already set on the yt service.
-- `StorageMode: Permanent` currently forces `toCache=false` for *all*
-  downloads — the patch must override that so the star/stream distinction
-  survives.
-
-## Decision semantics
-
-- **Star or add-to-playlist on a YT song = pin** → file lands in
-  `<yt-dir>/direct/<Artist>/<Album>/01 - Title.m4a`
-- Un-starred, stream-triggered downloads = cache → normal download path
-  (reapable by cleanup as today)
-- navidrome mounts `<yt-dir>/direct` read-only → pinned songs are native
-  library items in every client
-- Same inode, no double download (the pin *is* the download)
+- Star flow sets `ForcePermanent: true` on downloads | `SubSonicController.cs:1674-1769` + `:2340-2360` show `DownloadSongToPermanentAsync` / `PermanentizeCachedSongAsync` on star and playlist-add (2026-12-30 source read) | validated
+- `IsCacheDownload` + `toCache` base-path split exists and is patchable | `BaseDownloadService.cs:683, L1038` (2026-12-30 source read) | validated
+- `StarMode: DownloadAndFavorite` active on yt service | compose env `Subsonic__StarMode: DownloadAndFavorite` (2026-12-30) | validated
+- fiesta skips re-download when the target file already exists | user assertion (m10978: "file cannot be downloaded 2 times since already exists"); NOT verified in source | deferred (verify in Phase 1 by reading `DownloadSongCoreAsync`/`SaveDownloadStreamToFileAsync` overwrite logic; if false, add exists-check to the patch)
+- navidrome rescans automatically (periodic) without manual trigger | navidrome `ScanSchedule` config; deployed instance has default schedule | deferred (verify schedule on VPS during Phase 3; manual rescan fallback exists in UI)
+- `direct/` bind-mount target created before container start | bind-mount inode gotcha (wiki `open-issues-2026-12-30.md` era) | missing → Phase 2 step creates the dir BEFORE `docker compose up`; hard-blocks deploy if skipped
+- ink-music reads navidrome-native items normally (playlist/star work on navidrome-backed songs) | user confirmed ink-music as main client; navidrome-native paths are standard Subsonic | deferred (final verification gate is ink-music end-to-end anyway)
 
 ## Steps
 
-### Phase 1 — octo-fiesta patch (`replaygain` patch file gains a hunk or new `yt-direct.patch`)
+### Phase 1 — octo-fiesta patch (rides `replaygain` patch file or new `yt-direct.patch`)
 
 1. **RED test** in `octo-fiesta.Tests`: `DownloadSongCoreAsync` with
    `ForcePermanent: true` on YouTubeMusic provider resolves target path
-   under `<DownloadPath>/direct/…`; with `ForcePermanent: false` → normal
-   path; non-YouTubeMusic provider + `ForcePermanent: true` → unchanged
-   (deezer keeps its own behavior).
+   under `<DownloadPath>/direct/…`; `ForcePermanent: false` → normal
+   path; non-YouTubeMusic provider + `ForcePermanent: true` → unchanged.
 2. **GREEN** in `BaseDownloadService.cs`:
    - `IsCacheDownload`: return `true` unless `request.ForcePermanent`
-     (restore cache semantics for stream-triggered downloads even under
+     (restores cache semantics for stream-triggered downloads under
      `StorageMode: Permanent`)
-   - Permanent-path resolution for YouTubeMusic provider:
-     prefix `direct/` after the download root.
-3. Suite green; build via the automation repo.
+   - Permanent-path resolution for YouTubeMusic: prefix `direct/` after
+     the download root
+3. While in source: verify the exists-check assumption (prereq 4); add a
+   skip-if-exists guard if absent.
+4. Full suite green (`dotnet test`); build via automation repo.
 
 ### Phase 2 — compose + reaper
 
 1. navidrome service gains volume
-   `/srv/music/streamed/yt/direct:/music/streamed/yt:ro`
-   (appears under the existing `/music` root scan).
-2. cleanup.py: reaper walk skips any path containing `/direct/` (explicit
-   guard + test in the repo's self-check).
-3. Create `/srv/music/streamed/yt/direct` on VPS before deploy (bind-mount
-   inode gotcha: mount target must exist before container start).
+   `/srv/music/streamed/yt/direct:/music/streamed/yt:ro`.
+2. cleanup.py: reaper walk skips any path containing `/direct/` — RED test
+   in the repo's self-check first, then the guard.
+3. Create `/srv/music/streamed/yt/direct` on VPS BEFORE `docker compose up`
+   (prereq 6: bind-mount inode gotcha).
 
 ### Phase 3 — deploy + verify
 
 1. Push patch to `octo-fiesta-image`, trigger workflow, pin new digest in
-   compose (stacks repo, commit → push → VPS fetch+reset → compose up).
+   compose (stacks main → push → VPS fetch+reset → compose up).
 2. Probe sequence (token auth through fugue):
    - star the roki song (`/rest/star?id=…`) → file appears under
      `/srv/music/streamed/yt/direct/Mori Calliope/…`
-   - navidrome rescan (schedule or manual trigger) → song appears in
-     navidrome library with its own native id
-   - `/rest/getAlbumList2` or search on navidrome path finds it
-   - un-starred stream-triggered download lands in the cache dir and is
-     reapable
-3. Trigger navidrome scan after first pins; verify in ink-music: pinned
-   song visible in library, playlist-add persists.
+   - navidrome scan (manual trigger if schedule deferred) → song appears
+     with native id
+   - search on navidrome path finds it
+   - un-starred stream-triggered download lands in cache dir, reapable
+   - fugue regression: token search "roki" still fans out 3/3 (shared
+     image touched both fiestas)
+4. User confirmation from ink-music: pinned song in library, playlist-add
+   persists. (Never claim fixed without this — standing rule.)
 
-### Rollback
+## Rollback
 
-- Swap compose image pin back to previous digest; navidrome extra mount is
-  inert (empty dir); cleanup reaper skip is harmless without the patch.
-
-## Verification gates
-
-- Patch: full octo-fiesta test suite green before publish (automation gate).
-- Fugue regression: token search "roki" still 3/3 fanout after deploy.
-- E2E: star → file in `direct/` → navidrome library → ink-music playlist.
-
-## Open items parked (not this plan)
-
-- Empty-library enumeration for ink-music browse (empty-query search3
-  idiom) — separate design.
-- `(1)`-suffixed dupes + `Unknown/` in the streamed cache dir — cleanup
-  scope, unchanged.
+Swap compose image pin back to previous digest; navidrome extra mount is
+inert on an empty dir; reaper skip is harmless without the patch.
