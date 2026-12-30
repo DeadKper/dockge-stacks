@@ -112,7 +112,7 @@ services:
     networks: [music-internal]
 
   fugue:
-    image: ghcr.io/deadkper/fugue:v0.2.4-R1
+    image: ghcr.io/deadkper/fugue:v0.2.5-R1
     container_name: fugue
     restart: unless-stopped
     ports: ["127.0.0.1:3016:4533", "100.107.139.24:3016:4533"]
