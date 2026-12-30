@@ -20,8 +20,8 @@ services:
     # shared patched build (auto-rebuilt daily against upstream by
     # DeadKper/octo-fiesta-image; patches: yturl-search + replaygain + ffmpeg;
     # yturl search only triggers for YT-content services, inert on dz)
-    # NOTE: line intentionally >80 — sha256 digest cannot be wrapped
-    image: &fiesta ghcr.io/deadkper/octo-fiesta@sha256:f22af869205d7414e4c1b169c88344ad334f9662935ae7c12a4b2616c16e455a
+    image: &fiesta >-
+      ghcr.io/deadkper/octo-fiesta@sha256:f22af869205d7414e4c1b169c88344ad334f9662935ae7c12a4b2616c16e455a
     container_name: fiesta-dz
     restart: unless-stopped
     environment:
