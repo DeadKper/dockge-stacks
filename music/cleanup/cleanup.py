@@ -80,7 +80,7 @@ def id_to_path_map():
 
 
 def trigger_start_scan():
-    """Fire-and-forget navidrome startScan so removed files stop being advertised.
+    """Best-effort (never raises) navidrome startScan so removed files stop being advertised.
     Never raises: a failed scan must not fail the reaper run."""
     try:
         subsonic_call("startScan", {})

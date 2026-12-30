@@ -248,7 +248,9 @@ def test_reap_triggers_scan_after_delete():
         cleanup.id_to_path_map = lambda: {}  # noqa: PIE807 - 1-line stub reads clearest here
         cleanup.trigger_start_scan = fake_scan
         cleanup.reap(dry_run=True)
-        cleanup.reap(dry_run=False)  # real pass but nothing old enough to delete
+        (root2 / "streamed" / "dz" / "a").mkdir(parents=True, exist_ok=True)
+        (root2 / "streamed" / "dz" / "a" / "fresh.mp3").touch()  # fresh mtime: not old enough to delete
+        cleanup.reap(dry_run=False)  # real pass, file exists, nothing old enough to delete
         check("no scan when nothing deleted", len(scans) == 1)  # still only the part-1 delete scan
     finally:
         cleanup.STREAMED_ROOT = old_root
