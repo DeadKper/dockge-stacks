@@ -141,10 +141,12 @@ def test_reap_deletes_unkept_old():
     old_root = cleanup.STREAMED_ROOT
     old_call = cleanup.subsonic_call
     old_idmap = cleanup.id_to_path_map
+    old_scan = cleanup.trigger_start_scan
     try:
         cleanup.STREAMED_ROOT = root / "streamed"
         cleanup.subsonic_call = _empty_favorites
         cleanup.id_to_path_map = lambda: {}  # noqa: PIE807 - 1-line stub reads clearest here
+        cleanup.trigger_start_scan = lambda: None
         deleted = cleanup.reap(dry_run=False)
         check("real delete 1", deleted == 1)
         check("unkept old removed", not dead.exists())
@@ -152,6 +154,7 @@ def test_reap_deletes_unkept_old():
         cleanup.STREAMED_ROOT = old_root
         cleanup.subsonic_call = old_call
         cleanup.id_to_path_map = old_idmap
+        cleanup.trigger_start_scan = old_scan
         import shutil
 
         shutil.rmtree(root)
@@ -167,35 +170,92 @@ class FakeEmpty:
         raise AssertionError(endpoint)
 
 
-def test_reap_skips_direct_subtree():
+def test_reap_reaps_nested_yt_files():
+    # direct/ skip removed (yt = dz): legacy direct/<Artist>/<Album>/ files are reaped like any yt file
     root = Path(os.environ.get("CLEANUP_TESTDIR", str(Path(__file__).resolve().parent.parent / ".tmp"))) / f"music-reap3-{os.getpid()}"
-    yt = root / "streamed" / "yt"
-    album_dir = yt / "direct" / "Mikito-P" / "Roki"  # production layout: direct/<Artist>/<Album>/
+    album_dir = root / "streamed" / "yt" / "direct" / "Mikito-P" / "Roki"
     album_dir.mkdir(parents=True, exist_ok=True)
-    pinned = album_dir / "01 - Roki.m4a"
-    dead = yt / "old-unkept.mp3"
-    for f in (pinned, dead):
-        f.write_bytes(b"x")
+    dead = album_dir / "01 - Roki.m4a"
+    dead.write_bytes(b"x")
     old_stat = time.time() - 10 * 3600
-    os.utime(pinned, (old_stat, old_stat))
     os.utime(dead, (old_stat, old_stat))
 
     old_root = cleanup.STREAMED_ROOT
     old_call = cleanup.subsonic_call
     old_idmap = cleanup.id_to_path_map
+    old_scan = cleanup.trigger_start_scan
     try:
         cleanup.STREAMED_ROOT = root / "streamed"
         cleanup.subsonic_call = FakeEmpty.call
         cleanup.id_to_path_map = dict
+        cleanup.trigger_start_scan = lambda: None
         deleted = cleanup.reap(dry_run=False)
-        check("direct/ subtree skipped", deleted == 1 and pinned.exists() and not dead.exists())
+        check("nested yt file reaped", deleted == 1 and not dead.exists())
     finally:
         cleanup.STREAMED_ROOT = old_root
         cleanup.subsonic_call = old_call
         cleanup.id_to_path_map = old_idmap
+        cleanup.trigger_start_scan = old_scan
         import shutil
 
         shutil.rmtree(root)
+
+
+def test_reap_triggers_scan_after_delete():
+    # startScan fires exactly once after a real deleting pass; never when nothing deleted
+    root = Path(os.environ.get("CLEANUP_TESTDIR", str(Path(__file__).resolve().parent.parent / ".tmp"))) / f"music-reap4-{os.getpid()}"
+    (root / "streamed" / "yt").mkdir(parents=True, exist_ok=True)
+    dead = root / "streamed" / "yt" / "gone.mp3"
+    dead.write_bytes(b"x")
+    old_stat = time.time() - 10 * 3600
+    os.utime(dead, (old_stat, old_stat))
+
+    scans = []
+
+    def fake_scan():
+        scans.append("startScan")
+
+    old_root = cleanup.STREAMED_ROOT
+    old_call = cleanup.subsonic_call
+    old_idmap = cleanup.id_to_path_map
+    old_scan = cleanup.trigger_start_scan
+    try:
+        cleanup.STREAMED_ROOT = root / "streamed"
+        cleanup.subsonic_call = _empty_favorites
+        cleanup.id_to_path_map = lambda: {}  # noqa: PIE807 - 1-line stub reads clearest here
+        cleanup.trigger_start_scan = fake_scan
+        deleted = cleanup.reap(dry_run=False)
+        check("scan fired after delete", deleted == 1 and len(scans) == 1)
+    finally:
+        cleanup.STREAMED_ROOT = old_root
+        cleanup.subsonic_call = old_call
+        cleanup.id_to_path_map = old_idmap
+        cleanup.trigger_start_scan = old_scan
+        import shutil
+
+        shutil.rmtree(root)
+
+    # dry-run / no-delete pass: zero scans
+    root2 = Path(os.environ.get("CLEANUP_TESTDIR", str(Path(__file__).resolve().parent.parent / ".tmp"))) / f"music-reap5-{os.getpid()}"
+    (root2 / "streamed" / "dz").mkdir(parents=True, exist_ok=True)
+    old_root = cleanup.STREAMED_ROOT
+    old_call = cleanup.subsonic_call
+    old_idmap = cleanup.id_to_path_map
+    old_scan = cleanup.trigger_start_scan
+    try:
+        cleanup.STREAMED_ROOT = root2 / "streamed"
+        cleanup.subsonic_call = _empty_favorites
+        cleanup.id_to_path_map = lambda: {}  # noqa: PIE807 - 1-line stub reads clearest here
+        cleanup.trigger_start_scan = fake_scan
+        cleanup.reap(dry_run=True)
+        cleanup.reap(dry_run=False)  # real pass but nothing old enough to delete
+        check("no scan when nothing deleted", len(scans) == 1)  # still only the part-1 delete scan
+    finally:
+        cleanup.STREAMED_ROOT = old_root
+        cleanup.subsonic_call = old_call
+        cleanup.id_to_path_map = old_idmap
+        cleanup.trigger_start_scan = old_scan
+        shutil.rmtree(root2)
 
 
 if __name__ == "__main__":
@@ -205,7 +265,8 @@ if __name__ == "__main__":
     test_id_map_paginates()
     test_reap_dry_keeps_fav_playlist_fresh()
     test_reap_deletes_unkept_old()
-    test_reap_skips_direct_subtree()
+    test_reap_reaps_nested_yt_files()
+    test_reap_triggers_scan_after_delete()
     if FAILS:
         print(f"FAILED: {FAILS}")
         sys.exit(1)

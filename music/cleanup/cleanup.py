@@ -79,6 +79,16 @@ def id_to_path_map():
     return idmap
 
 
+def trigger_start_scan():
+    """Fire-and-forget navidrome startScan so removed files stop being advertised.
+    Never raises: a failed scan must not fail the reaper run."""
+    try:
+        subsonic_call("startScan", {})
+        print("startScan: ok", flush=True)
+    except Exception as exc:  # noqa: BLE001 - scan is best-effort, reaper keeps running
+        print(f"startScan failed: {exc}", file=sys.stderr, flush=True)
+
+
 def reap(dry_run=True):
     """One cleanup pass. Returns candidate count (deleted if not dry)."""
     keep = keep_set()
@@ -89,8 +99,6 @@ def reap(dry_run=True):
     for f in sorted(STREAMED_ROOT.rglob("*")):
         if not f.is_file() or f.suffix in {".json", ".lrc"}:
             continue
-        if "direct" in f.relative_to(STREAMED_ROOT).parts:
-            continue  # yt-direct pinned subtree: it IS the navidrome library, never reaped
         rel = str(f.relative_to(MUSIC_ROOT)) if MUSIC_ROOT in f.parents else str(f)
         if rel in keep_paths or any(rel.endswith(p) or p.endswith(rel) for p in keep_paths):
             continue
@@ -103,6 +111,8 @@ def reap(dry_run=True):
     for d in sorted(STREAMED_ROOT.rglob("*"), reverse=True):
         if d.is_dir() and not any(d.iterdir()) and not dry_run:
             d.rmdir()
+    if deleted > 0 and not dry_run:
+        trigger_start_scan()
     return deleted
 
 
