@@ -170,3 +170,10 @@
 - Updated: gotchas/ranking-simulations-need-real-osa.md
 - Updated: music/fugue-ranked-search3-merges.md
 
+## [2026-12-30] capture | 3 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-180141.md
+- Filed 1 · reinforced 0 · review 2 · rejected 0
+
+## [2026-12-30] finalize | v0.2.5-R1 token forwarding shipped + deployed; empty-query enumeration and bind-mount gotchas documented
+- Updated: music/token-auth-fanout-v025.md
+
