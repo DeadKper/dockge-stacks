@@ -12,3 +12,6 @@ lldap/bootstrap/group-configs/group-*.json
 # session-local working files
 handoff.md
 docs/wiki/.jev-wiki/
+
+# test scratch dirs (tests/music/run_tests.py)
+.tmp/

@@ -39,7 +39,8 @@
 ### Task 2 — compose + reaper
 
 1. navidrome service gains volume
-   `/srv/music/streamed/yt/direct:/music/streamed/yt:ro`.
+   `/srv/music/streamed/yt/direct:/music/yt-direct:ro` (as library subdir of
+   the ro `/music` bind — the original target path can't be mkdir'd inside it).
 2. cleanup.py: reaper walk skips any path containing `/direct/` — RED test
    in the repo's self-check first, then the guard.
 3. Create `/srv/music/streamed/yt/direct` on VPS BEFORE `docker compose up`

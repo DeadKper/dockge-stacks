@@ -46,7 +46,6 @@ def test_auth_params_shape():
     def _md5(pw_salt: bytes) -> str:
         return hashlib.new("md5", pw_salt, usedforsecurity=False).hexdigest()  # noqa: S324
     token = _md5(("pw" + salt).encode())
-    token = _md5(("pw" + salt).encode())
     check("auth token 32 hex", len(token) == 32)
     q = {"u": "u", "t": token, "s": salt, "v": "1.16.1", "c": "x", "f": "json"}
     check("auth urlencode has t=", "t=" in urllib.parse.urlencode(q))
@@ -169,10 +168,11 @@ class FakeEmpty:
 
 
 def test_reap_skips_direct_subtree():
-    root = Path(os.environ.get("CLEANUP_TESTDIR", os.getcwd() + "/.tmp")) / f"music-reap3-{os.getpid()}"
+    root = Path(os.environ.get("CLEANUP_TESTDIR", str(Path(__file__).resolve().parent.parent / ".tmp"))) / f"music-reap3-{os.getpid()}"
     yt = root / "streamed" / "yt"
-    (yt / "direct").mkdir(parents=True, exist_ok=True)
-    pinned = yt / "direct" / "pinned.mp3"
+    album_dir = yt / "direct" / "Mikito-P" / "Roki"  # production layout: direct/<Artist>/<Album>/
+    album_dir.mkdir(parents=True, exist_ok=True)
+    pinned = album_dir / "01 - Roki.m4a"
     dead = yt / "old-unkept.mp3"
     for f in (pinned, dead):
         f.write_bytes(b"x")
