@@ -218,3 +218,10 @@
 ## [2026-12-30] finalize | Root-caused the ink 'whispers in the dark' report: ink Find ranks its synced library copy (no live server search); enumeration through fugue is navidrome-only due to the cache-refresh 401 gotcha. Confirms handoff issue #2's server-side prediction.
 - Updated: gotchas/ink-find-searches-synced-library-not-live-search.md
 
+## [2026-12-30] capture | 3 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-005107.md
+- Filed 0 · reinforced 0 · review 0 · rejected 3
+
+## [2026-12-30] finalize | RG wave: tagger already universal (no new patch needed); one stale pre-tagger file refetched; UTF-16 TXXX in FLAC gotcha recorded.
+- Updated: gotchas/fiesta-rg-tags-utf16-id3-in-flac.md
+

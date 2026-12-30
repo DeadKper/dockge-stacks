@@ -2,6 +2,7 @@
 
 | Page | Type | Tags | Summary | Updated |
 |------|------|------|---------|---------|
+| [fiesta RG tags: FLAC gets ID3v2 TXXX UTF-16, not Xiph — ASCII greps report false NOTAG](../gotchas/fiesta-rg-tags-utf16-id3-in-flac.md) | gotcha | octo-fiesta replaygain flac taglib testing | fiesta's ReplayGainTagger writes FLAC tags as ID3v2 TXXX UTF-16 frames inside the file's existing ID3 header (Deezer files carry one), so checking tags with ASCII grep for REPLAYGAIN false-negatives; ink's ExoPlayer reads them fine. | 2026-12-30 |
 | [Fugue cache refresh 401s on passthrough backends (by design)](../gotchas/fugue-cache-refresh-401-passthrough.md) | gotcha | fugue octo-fiesta cache auth passthrough | fugue's internal cache refresh cannot authenticate to passthrough fiesta backends (source=Internal → no relayable creds → 401); pre-existing since v0.2.5-R1 start. Stale cache answers repeated queries. | 2026-12-30 |
 | [Fugue star fanout with wrapped ext- ids no-ops](../gotchas/fugue-star-fanout-wrapped-ids-noop.md) | gotcha | fugue octo-fiesta star yt-direct ink-music | Starring through fugue with the wrapped base64 id returns ok but never downloads or stars; direct star on fiesta-yt with the plain ext- id works. ink-music pins need a fugue-side fix. | 2026-12-30 |
 | [gotchas/deploy-image-tags-and-registry.md](../gotchas/deploy-image-tags-and-registry.md) | concept |  | (no summary) | 2026-12-29 |
