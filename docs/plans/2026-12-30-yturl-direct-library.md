@@ -2,7 +2,7 @@
 
 **Design doc:** `docs/plans/2026-12-30-yturl-direct-library-design.md` (copy of the compass-exit doc)
 (rules and decision semantics live there; this plan links, not copies)
-**Status:** draft — pending reviewer cycle
+**Status:** sign-off (reviewer run 010b604a: OK with notes; both notes fixed in same pass — repo-local design copy + regression probe restored). Awaiting user implementation approval.
 **Scope:** octo-fiesta patch (1 file + tests), cleanup.py (1 path check + test), compose (1 mount), deploy, verify
 **Non-goals:** no fugue changes, no new endpoints, no enumeration work (separate open issue)
 
