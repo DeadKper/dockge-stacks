@@ -12,20 +12,23 @@ services:
       ND_MUSICFOLDER: /music
       ND_LOGLEVEL: info
     volumes:
-      - /srv/music/library:/music:ro
-      # yt-direct: pinned YT downloads (streamed/yt/direct) as a navidrome
-      # library subdir (plan 2026-12-30)
-      - /srv/music/streamed/yt/direct:/music/yt-direct:ro
+      # NOT :ro: docker can't mkdir child mountpoints (/music/deezer) under a
+      # ro parent bind (runc create fails); children are ro instead
+      - /srv/music/library:/music
+      # bare mounts: fiesta streamed downloads (plan 2026-12-30 navidrome
+      # catalog overlay); reaper churns these, navidrome scans to follow
+      - /srv/music/streamed/deezer:/music/deezer:ro
+      - /srv/music/streamed/yt:/music/yt:ro
       - /srv/navidrome-data:/data
     networks: [music-internal]
 
   fiesta-dz:
     # shared patched build (auto-rebuilt daily against upstream by
     # DeadKper/octo-fiesta-image; patches: yturl-search + replaygain
-    # + ffmpeg + yt-direct;
+    # + ffmpeg;
     # yturl search only triggers for YT-content services, inert on dz)
     image: &fiesta >-
-      ghcr.io/deadkper/octo-fiesta@sha256:d6e405bcea5f9b9e4ffea333703a36fa06c0c52432827d7cfd1659e6de5a2853
+      ghcr.io/deadkper/octo-fiesta@sha256:5f8932cb6ed335195a8022a72827831a1022dd89fa5cf674d34348d29ea5dc0c
     container_name: fiesta-dz
     restart: unless-stopped
     environment:
