@@ -6,6 +6,8 @@
 
 | Page | Type | Tags | Summary | Updated |
 |------|------|------|---------|---------|
+| [Fugue cache refresh 401s on passthrough backends (by design)](gotchas/fugue-cache-refresh-401-passthrough.md) | gotcha | fugue octo-fiesta cache auth passthrough | fugue's internal cache refresh cannot authenticate to passthrough fiesta backends (source=Internal → no relayable creds → 401); pre-existing since v0.2.5-R1 start. Stale cache answers repeated queries. | 2026-12-30 |
+| [Fugue star fanout with wrapped ext- ids no-ops](gotchas/fugue-star-fanout-wrapped-ids-noop.md) | gotcha | fugue octo-fiesta star yt-direct ink-music | Starring through fugue with the wrapped base64 id returns ok but never downloads or stars; direct star on fiesta-yt with the plain ext- id works. ink-music pins need a fugue-side fix. | 2026-12-30 |
 | [gotchas/deploy-image-tags-and-registry.md](gotchas/deploy-image-tags-and-registry.md) | concept |  | (no summary) | 2026-12-29 |
 | [gotchas/gotcha-subsonic-token-auth-feishin-sends.md](gotchas/gotcha-subsonic-token-auth-feishin-sends.md) | concept |  | (no summary) | 2026-12-29 |
 | [Ranking simulations need the real OSA Damerau, not difflib](gotchas/ranking-simulations-need-real-osa.md) | gotcha | fugue ranking simulation gotcha | Offline ranking simulations must replicate relevance.rs's OSA Damerau exactly; difflib.SequenceMatcher gave good↔code = 0.75 vs the real 0.25 and sent the artist-floor diagnosis down a wrong path. | 2026-12-30 |
@@ -22,5 +24,12 @@
 | [Mergesonic teardown (2026-12-29)](music/decision-mergesonic-teardown.md) | decision | mergesonic fugue teardown | mergesonic (3015 Go merger, superseded by the fugue fork) removed from compose and deleted from the VPS after evidence of zero client usage; source archived under docs/wiki/raw/mergesonic/; a stray password-echo transcript file was also removed. | 2026-12-29 |
 | [music/decisions-2026-12-29-cleanup-backup-ldap.md](music/decisions-2026-12-29-cleanup-backup-ldap.md) | concept |  | (no summary) | 2026-12-29 |
 | [octo-fiesta implements only the Subsonic API — no native /api/* routes](music/invariant-octo-fiesta-implements-only-the.md) | invariant | octo-fiesta navidrome fugue phase3b | Feasibility fact for fugue Phase 3b — fiesta backends cannot serve navidrome's native /api JSON surface, so /api/* fan-out is impossible; /api must be served by fugue itself (merging data fetched via /rest from fiesta + native from navidrome). | 2026-12-29 |
+| [Open issues 2026-12-30 (RG-in-ink, empty browse, direct/ plan)](music/open-issues-2026-12-30.md) | investigation | ink-music replaygain enumeration direct-path open | Open work after v0.2.5-R1 + single shared fiesta image — RG tags not applied by ink-music (4-hypothesis matrix), ink-music empty-library browse (enumeration gap, may self-resolve via navidrome once direct/ lands), yt direct/ plan parked, small leftovers. | 2026-12-30 |
 | [OpenSubsonic is fugue's complete client surface; /api dropped](music/decision-opensubsonic-only-client-surface.md) | decision | fugue feishin opensubsonic phase3b decision | User decision 2026-12-29 — fugue stays Subsonic-API-only; the OpenSubsonic client entry is the primary and complete surface; Phase 3b native /api browse dropped; /auth/login retained for the session-token fallback. | 2026-12-29 |
 | [Token-auth fanout fix (fugue v0.2.5-R1)](music/token-auth-fanout-v025.md) | gotcha | fugue auth subsonic token v025 | Token clients' u/t/s forward verbatim to passthrough backends; fiesta validates md5(its pw + client salt) — same navidrome password everywhere. /auth/login permanently removed. | 2026-12-30 |
+
+## patterns
+
+| Page | Type | Tags | Summary | Updated |
+|------|------|------|---------|---------|
+| [Patch isolation: feature class + small wiring (octo-fiesta patches)](patterns/patch-isolation-feature-class-plus-wiring.md) | pattern | octo-fiesta patches testing convention | User convention for octo-fiesta patches — a new self-contained class/module carries the feature logic and upstream code gets only small wiring hooks, so debugging splits into wiring vs feature. | 2026-12-30 |

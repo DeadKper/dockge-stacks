@@ -177,3 +177,37 @@
 ## [2026-12-30] finalize | v0.2.5-R1 token forwarding shipped + deployed; empty-query enumeration and bind-mount gotchas documented
 - Updated: music/token-auth-fanout-v025.md
 
+## [2026-12-30] capture | 2 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-191427.md
+- Filed 0 · reinforced 0 · review 0 · rejected 2
+
+## [2026-12-30] finalize | Open-issues page filed (2 provisional claims, both probe-first leads); handoff.md rewritten for fresh session
+- Updated: music/open-issues-2026-12-30.md
+
+## [2026-12-30] ingest | Spotify-as-ranking-engine design decisions 2026-12-30
+- Raw: raw/music/2026-12-30-spotify-as-ranking-engine-design-decisions-2026-12-30.md
+- Claims: 11 (filed 5, reinforced 2)
+
+## [2026-12-30] finalize | Spotify ranking-oracle decisions page from 2026-12-30 design loop; Tidal+Qobuz parked in handoff.md §4.
+- Updated: music/decision-spotify-ranking-oracle-2026-12-30.md
+
+## [2026-12-30] remove | 1 page(s)
+- Reason: User rule: wiki records only implemented behavior. This is a not-yet-implemented design decision; the design doc lives in the compass specs dir (2026-12-30-spotify-ranking-oracle-design.md) and the Tidal+Qobuz parking note remains in handoff.md §4.
+- Removed: music/decision-spotify-ranking-oracle-2026-12-30.md
+
+## [2026-12-30] capture | 4 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-223408.md
+- Filed 1 · reinforced 0 · review 0 · rejected 3
+
+## [2026-12-30] finalize | New patterns topic page: patch isolation convention (feature class + small wiring) from yt-direct session, with docker test-run note. MD025/MD040 lint fixed inline.
+- Updated: patterns/patch-isolation-feature-class-plus-wiring.md
+
+## [2026-12-30] capture | 4 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-230202.md
+- Filed 2 · reinforced 0 · review 0 · rejected 2
+
+## [2026-12-30] finalize | yt-direct wave: 2 new gotchas (fugue star fanout noop with wrapped ids; fugue cache refresh 401 by design on passthrough), patterns page finalized from earlier. All carry VPS-probe evidence from the 2026-12-30 session.
+- Updated: gotchas/fugue-star-fanout-wrapped-ids-noop.md
+- Updated: gotchas/fugue-cache-refresh-401-passthrough.md
+- Updated: patterns/patch-isolation-feature-class-plus-wiring.md
+
