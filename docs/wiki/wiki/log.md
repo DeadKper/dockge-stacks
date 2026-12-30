@@ -225,3 +225,16 @@
 ## [2026-12-30] finalize | RG wave: tagger already universal (no new patch needed); one stale pre-tagger file refetched; UTF-16 TXXX in FLAC gotcha recorded.
 - Updated: gotchas/fiesta-rg-tags-utf16-id3-in-flac.md
 
+## [2026-12-30] capture | 5 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-050411.md
+- Filed 2 · reinforced 0 · review 0 · rejected 3
+
+## [2026-12-30] finalize | 0 page(s)
+
+## [2026-12-30] finalize | Navidrome-overlay wave: refresh-401 overlay-blocker gotcha + D1-D6 decisions page (files moved into wiki/wiki/<topic>/)
+- Updated: gotchas/fugue-refresh-401-blocks-overlay.md
+- Updated: music/navidrome-overlay-decisions.md
+
+## [2026-12-30] finalize | Open-issues resolution: enumeration + RG superseded by navidrome-overlay wave; url/id search-time indexing remains open
+- Updated: music/open-issues-2026-12-30.md
+

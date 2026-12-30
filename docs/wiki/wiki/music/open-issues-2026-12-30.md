@@ -44,3 +44,22 @@ gitignored). Wiki page records the two durable leads:
    returns real results; probe before building anything.
 
 Statuses are provisional: neither claim has been probed end-to-end yet.
+
+## Resolution 2026-12-30 (navidrome-overlay wave)
+
+Both issues were resolved by the navidrome-catalog-overlay wave
+(decisions: [navidrome-overlay-decisions](navidrome-overlay-decisions.md)):
+
+- **Enumeration (c2): resolved.** Navidrome is the enumeration source;
+  its mounts of streamed/deezer + streamed/yt are the catalog. Fugue's
+  cache refresh was also fixed to sign passthrough backends with env admin
+  creds ([gotcha](../gotchas/fugue-refresh-401-blocks-overlay.md)), so
+  fiesta catalogs are cached and dedup forms cross-backend groups; the
+  stream overlay serves dz/yt ids from navidrome twins. Verified live:
+  3-backend dedup group + "stream overlay … -> navidrome twin" log.
+- **RG-in-ink (c1): superseded.** With navidrome as playback source, the
+  `replayGain` field is authoritative (getSong returns trackGain/trackPeak);
+  the fiesta-side tagger stays as belt-and-braces. Ink-side audible check
+  is the remaining user verification gate.
+- Still open: yturl search-time indexing of url/id queries in ink (deferred;
+  yturl patch resolves single url/id searches only).
