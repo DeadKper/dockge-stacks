@@ -13,7 +13,9 @@ services:
       ND_LOGLEVEL: info
     volumes:
       - /srv/music/library:/music:ro
-      - /srv/music/streamed/yt/direct:/music/streamed/yt:ro
+      # yt-direct: pinned YT downloads (streamed/yt/direct) as a navidrome
+      # library subdir (plan 2026-12-30)
+      - /srv/music/streamed/yt/direct:/music/yt-direct:ro
       - /srv/navidrome-data:/data
     networks: [music-internal]
 
