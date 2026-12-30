@@ -22,7 +22,7 @@ services:
     # DeadKper/octo-fiesta-image; patches: yturl-search + replaygain + ffmpeg;
     # yturl search only triggers for YT-content services, inert on dz)
     image: &fiesta >-
-      ghcr.io/deadkper/octo-fiesta@sha256:f22af869205d7414e4c1b169c88344ad334f9662935ae7c12a4b2616c16e455a
+      ghcr.io/deadkper/octo-fiesta@sha256:d6e405bcea5f9b9e4ffea333703a36fa06c0c52432827d7cfd1659e6de5a2853
     container_name: fiesta-dz
     restart: unless-stopped
     environment:
