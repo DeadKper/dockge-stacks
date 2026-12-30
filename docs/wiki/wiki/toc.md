@@ -3,7 +3,7 @@
 > 17 pages across 3 topics. Per-topic tables: `toc/<topic>.md`. Full machine index: `index.md`.
 
 | Topic | Pages | Table |
-|-------|-------|-------|
+| :------ | :----- | :------ |
 | gotchas | 6 | [toc/gotchas.md](toc/gotchas.md) |
 | music | 10 | [toc/music.md](toc/music.md) |
 | patterns | 1 | [toc/patterns.md](toc/patterns.md) |
