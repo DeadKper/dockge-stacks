@@ -8,7 +8,7 @@ import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "music" / "cleanup"))
-import cleanup  # noqa: E402
+import cleanup  # noqa: E402  # pyright: ignore[reportMissingImports] - script dir added above
 
 FAILS = []
 
@@ -21,9 +21,32 @@ def check(name, cond):
         print(f"  FAIL {name}")
 
 
+def _one_favorite(endpoint, params):
+    if endpoint == "getStarred2":
+        return {"starred2": {"song": [{"id": "f1"}]}}
+    if endpoint == "getPlaylists":
+        return {"playlists": {"playlist": []}}
+    raise AssertionError(endpoint)
+
+
+def _one_path():
+    return {"f1": "streamed/deezer/fav.mp3"}
+
+
+def _empty_favorites(endpoint, params):
+    if endpoint == "getStarred2":
+        return {"starred2": {"song": []}}
+    if endpoint == "getPlaylists":
+        return {"playlists": {"playlist": []}}
+    raise AssertionError(endpoint)
+
+
 def test_auth_params_shape():
     salt = "123"
-    token = hashlib.md5(("pw" + salt).encode()).hexdigest()  # noqa: S324 - subsonic wire protocol mandates md5
+    def _md5(pw_salt: bytes) -> str:
+        return hashlib.new("md5", pw_salt, usedforsecurity=False).hexdigest()  # noqa: S324
+    token = _md5(("pw" + salt).encode())
+    token = _md5(("pw" + salt).encode())
     check("auth token 32 hex", len(token) == 32)
     q = {"u": "u", "t": token, "s": salt, "v": "1.16.1", "c": "x", "f": "json"}
     check("auth urlencode has t=", "t=" in urllib.parse.urlencode(q))
@@ -76,7 +99,7 @@ def test_id_map_paginates():
 
 
 def test_reap_dry_keeps_fav_playlist_fresh():
-    root = Path(os.environ.get("CLEANUP_TESTDIR", "/tmp")) / f"music-reap-{os.getpid()}"
+    root = Path(os.environ.get("CLEANUP_TESTDIR", str(Path(__file__).resolve().parent.parent / ".tmp"))) / f"music-reap-{os.getpid()}"
     streamed = root / "streamed" / "deezer"
     streamed.mkdir(parents=True, exist_ok=True)
     fresh = streamed / "fresh.mp3"
@@ -93,8 +116,8 @@ def test_reap_dry_keeps_fav_playlist_fresh():
     old_idmap = cleanup.id_to_path_map
     try:
         cleanup.STREAMED_ROOT = root / "streamed"
-        cleanup.subsonic_call = lambda e, p: {"starred2": {"song": [{"id": "f1"}]}} if e == "getStarred2" else {"playlists": {"playlist": []}}
-        cleanup.id_to_path_map = lambda: {"f1": "streamed/deezer/fav.mp3"}
+        cleanup.subsonic_call = _one_favorite
+        cleanup.id_to_path_map = _one_path
         deleted = cleanup.reap(dry_run=True)
         check("dry run 1 candidate", deleted == 1)
         check("dry run nothing removed", all(f.exists() for f in (fresh, fav, dead)))
@@ -108,7 +131,7 @@ def test_reap_dry_keeps_fav_playlist_fresh():
 
 
 def test_reap_deletes_unkept_old():
-    root = Path(os.environ.get("CLEANUP_TESTDIR", "/tmp")) / f"music-reap2-{os.getpid()}"
+    root = Path(os.environ.get("CLEANUP_TESTDIR", str(Path(__file__).resolve().parent.parent / ".tmp"))) / f"music-reap2-{os.getpid()}"
     streamed = root / "streamed" / "yt"
     streamed.mkdir(parents=True, exist_ok=True)
     dead = streamed / "gone.mp3"
@@ -121,11 +144,51 @@ def test_reap_deletes_unkept_old():
     old_idmap = cleanup.id_to_path_map
     try:
         cleanup.STREAMED_ROOT = root / "streamed"
-        cleanup.subsonic_call = lambda e, p: {"starred2": {"song": []}} if e == "getStarred2" else {"playlists": {"playlist": []}}
-        cleanup.id_to_path_map = lambda: {}
+        cleanup.subsonic_call = _empty_favorites
+        cleanup.id_to_path_map = lambda: {}  # noqa: PIE807 - 1-line stub reads clearest here
         deleted = cleanup.reap(dry_run=False)
         check("real delete 1", deleted == 1)
         check("unkept old removed", not dead.exists())
+    finally:
+        cleanup.STREAMED_ROOT = old_root
+        cleanup.subsonic_call = old_call
+        cleanup.id_to_path_map = old_idmap
+        import shutil
+
+        shutil.rmtree(root)
+
+
+class FakeEmpty:
+    @staticmethod
+    def call(endpoint, params):
+        if endpoint == "getStarred2":
+            return {"starred2": {"song": []}}
+        if endpoint == "getPlaylists":
+            return {"playlists": {"playlist": []}}
+        raise AssertionError(endpoint)
+
+
+def test_reap_skips_direct_subtree():
+    root = Path(os.environ.get("CLEANUP_TESTDIR", os.getcwd() + "/.tmp")) / f"music-reap3-{os.getpid()}"
+    yt = root / "streamed" / "yt"
+    (yt / "direct").mkdir(parents=True, exist_ok=True)
+    pinned = yt / "direct" / "pinned.mp3"
+    dead = yt / "old-unkept.mp3"
+    for f in (pinned, dead):
+        f.write_bytes(b"x")
+    old_stat = time.time() - 10 * 3600
+    os.utime(pinned, (old_stat, old_stat))
+    os.utime(dead, (old_stat, old_stat))
+
+    old_root = cleanup.STREAMED_ROOT
+    old_call = cleanup.subsonic_call
+    old_idmap = cleanup.id_to_path_map
+    try:
+        cleanup.STREAMED_ROOT = root / "streamed"
+        cleanup.subsonic_call = FakeEmpty.call
+        cleanup.id_to_path_map = dict
+        deleted = cleanup.reap(dry_run=False)
+        check("direct/ subtree skipped", deleted == 1 and pinned.exists() and not dead.exists())
     finally:
         cleanup.STREAMED_ROOT = old_root
         cleanup.subsonic_call = old_call
@@ -142,6 +205,7 @@ if __name__ == "__main__":
     test_id_map_paginates()
     test_reap_dry_keeps_fav_playlist_fresh()
     test_reap_deletes_unkept_old()
+    test_reap_skips_direct_subtree()
     if FAILS:
         print(f"FAILED: {FAILS}")
         sys.exit(1)

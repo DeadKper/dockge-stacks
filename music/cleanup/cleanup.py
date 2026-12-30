@@ -89,6 +89,8 @@ def reap(dry_run=True):
     for f in sorted(STREAMED_ROOT.rglob("*")):
         if not f.is_file() or f.suffix in {".json", ".lrc"}:
             continue
+        if f.parent.name == "direct":
+            continue  # yt-direct pinned subtree: it IS the navidrome library, never reaped
         rel = str(f.relative_to(MUSIC_ROOT)) if MUSIC_ROOT in f.parents else str(f)
         if rel in keep_paths or any(rel.endswith(p) or p.endswith(rel) for p in keep_paths):
             continue

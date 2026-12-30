@@ -13,6 +13,7 @@ services:
       ND_LOGLEVEL: info
     volumes:
       - /srv/music/library:/music:ro
+      - /srv/music/streamed/yt/direct:/music/streamed/yt:ro
       - /srv/navidrome-data:/data
     networks: [music-internal]
 
