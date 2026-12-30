@@ -27,8 +27,7 @@ services:
     # DeadKper/octo-fiesta-image; patches: yturl-search + replaygain
     # + ffmpeg;
     # yturl search only triggers for YT-content services, inert on dz)
-    image: &fiesta >-
-      ghcr.io/deadkper/octo-fiesta@sha256:5f8932cb6ed335195a8022a72827831a1022dd89fa5cf674d34348d29ea5dc0c
+    image: &fiesta ghcr.io/deadkper/octo-fiesta:latest
     container_name: fiesta-dz
     restart: unless-stopped
     environment:
@@ -119,9 +118,14 @@ services:
     networks: [music-internal]
 
   fugue:
-    image: ghcr.io/deadkper/fugue:v0.2.5-R1
+    image: ghcr.io/deadkper/fugue:latest
     container_name: fugue
     restart: unless-stopped
+    environment:
+      # dedicated navidrome admin service creds for the overlay scan trigger
+      # (user ruling: env vars, not fugue.toml; .env is gitignored)
+      NAVIDROME_ADMIN_USER: ${ADMIN_USER}
+      NAVIDROME_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     ports: ["127.0.0.1:3016:4533", "100.107.139.24:3016:4533"]
     volumes:
       - /opt/stacks/music/fugue/fugue.toml:/etc/fugue/fugue.toml:ro
