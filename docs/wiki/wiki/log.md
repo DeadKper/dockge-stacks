@@ -211,3 +211,10 @@
 - Updated: gotchas/fugue-cache-refresh-401-passthrough.md
 - Updated: patterns/patch-isolation-feature-class-plus-wiring.md
 
+## [2026-12-30] capture | 2 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-000440.md
+- Filed 0 · reinforced 0 · review 0 · rejected 2
+
+## [2026-12-30] finalize | Root-caused the ink 'whispers in the dark' report: ink Find ranks its synced library copy (no live server search); enumeration through fugue is navidrome-only due to the cache-refresh 401 gotcha. Confirms handoff issue #2's server-side prediction.
+- Updated: gotchas/ink-find-searches-synced-library-not-live-search.md
+
