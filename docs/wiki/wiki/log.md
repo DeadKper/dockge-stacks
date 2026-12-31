@@ -238,3 +238,27 @@
 ## [2026-12-30] finalize | Open-issues resolution: enumeration + RG superseded by navidrome-overlay wave; url/id search-time indexing remains open
 - Updated: music/open-issues-2026-12-30.md
 
+## [2026-12-30] finalize | 1 page(s)
+- Updated: music/spotify-test-playlist.md
+
+## [2026-12-30] finalize | RG-in-FLAC closed: root cause was ID3v2 TXXX UTF-16 in FLAC (unread by navidrome/ExoPlayer); fixed to Xiph in 789014d; user confirmed audible RG in ink (Comatose)
+- Updated: gotchas/fiesta-rg-tags-utf16-id3-in-flac.md
+
+## [2026-12-30] capture | 2 insights (tool)
+- Raw: raw/sessions/2026-12-30-session-2026-12-30-121516.md
+- Filed 0 · reinforced 0 · review 0 · rejected 2
+
+## [2026-12-31] capture | 2 insights (tool)
+- Raw: raw/sessions/2026-12-31-session-2026-12-31-201921.md
+- Filed 1 · reinforced 0 · review 0 · rejected 1
+
+## [2026-12-31] finalize | Re-verified 2026-12-31: Find has no live server ask (YT-URL flow is ink's own byId path); fugue term search live-verified fine; seed sweep removed by user ruling; real fix = live server ask in ink Find (pending)
+- Updated: gotchas/ink-find-searches-synced-library-not-live-search.md
+
+## [2026-12-31] capture | 3 insights (tool)
+- Raw: raw/sessions/2026-12-31-session-2026-12-31-212150.md
+- Filed 0 · reinforced 0 · review 0 · rejected 3
+
+## [2026-12-31] finalize | A/B build tooling + rebase procedure recorded; :latest restored (fb1f55df6464, suite 1163/0) after upstream-drift rebase of replaygain.patch
+- Updated: patterns/octo-fiesta-image-ab-builds-and-patch-rebasing.md
+
